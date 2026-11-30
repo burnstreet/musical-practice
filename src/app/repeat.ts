@@ -44,6 +44,19 @@ export const rangeOfPhrase = (p: Phrase): Range => ({ start: p.start, end: p.end
 /** Abschnitt or Einsatz repeat range: restarts from the lead-in. */
 export const leadInRange = (s: Span): Range => ({ start: s.start, end: s.end, leadIn: true })
 
+/** Longest silence kept at either end of an Abschnitt repeat. */
+const SECTION_PAUSE_MAX = 2.5
+
+/** `s` with a long pause at its start or end cut to SECTION_PAUSE_MAX; a section without notes stays. */
+export function trimSection(song: Pick<Song, 'notes'>, s: Span): Span {
+  const own = song.notes.filter((n) => n.end > s.start && n.start < s.end)
+  if (!own.length) return s
+  return {
+    start: Math.max(s.start, Math.min(...own.map((n) => n.start)) - SECTION_PAUSE_MAX),
+    end: Math.min(s.end, Math.max(...own.map((n) => n.end)) + SECTION_PAUSE_MAX),
+  }
+}
+
 /** The phrase holding `now`, else the next one, else the last. */
 export function phraseRange(song: Song, now: number): Range {
   return rangeOfPhrase(song.phrases.find((x) => x.end > now) ?? song.phrases.at(-1)!)
