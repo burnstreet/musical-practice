@@ -4,7 +4,7 @@ import { type DayBar, type DaySummary, dayBars, localDay } from '../../core/hist
 import type { Entry, NoteResult, PassResult, PhraseResult } from '../../core/scorer'
 import { getContext } from '../context'
 import { icon, shapes } from '../icons'
-import { leadInRange, rangeOfPhrase } from '../repeat'
+import { leadInRange, rangeOfPhrase, trimSection } from '../repeat'
 
 type View = 'all' | 'sections' | 'phrases' | 'entries' | 'days'
 type Span = 'week' | 'month' | 'all'
@@ -209,10 +209,11 @@ export class GuResults extends LitElement {
   private drillSection(section: Section) {
     const c = this.c
     c.live!.repeat = { kind: 'section', section, pointA: null } // the practice screen reads the kind from here
-    c.engine.setLoop(leadInRange(section))
+    const t = trimSection(c.live!.song.song, section)
+    c.engine.setLoop(leadInRange(t))
     c.engine.setTempo(80)
     c.engine.pause()
-    c.engine.seekLeadIn(section.start)
+    c.engine.seekLeadIn(t.start)
     c.route(`#/practice/${this.songId}`)
   }
 

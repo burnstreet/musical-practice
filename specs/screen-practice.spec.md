@@ -480,12 +480,19 @@ Feature: Browse while paused
     When I swipe the roll 600 px to the right
     Then the roll shows 0.0 at its playhead spot
 
-  Scenario: tap moves the marker to the nearest onset
+  Scenario: tap moves the marker to an onset within 1 s
     Given the screen paused at 2.0
     When I swipe the roll 150 px to the left
-    And I tap the roll at 6.2 s
+    And I tap the roll at 7.5 s
     Then time() is 8
     And the roll shows 8.0 at its playhead spot
+
+  Scenario: tap in a pause stays where it is
+    Given the screen paused at 2.0
+    When I swipe the roll 150 px to the left
+    And I tap the roll at 5.0 s
+    Then time() is 5
+    And the roll shows 5.0 at its playhead spot
 
   Scenario: play brings the view back to the marker
     Given the screen paused at 2.0

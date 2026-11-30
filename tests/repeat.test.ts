@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ownSpans } from '../src/app/repeat'
+import { ownSpans, trimSection } from '../src/app/repeat'
 import type { Note } from '../src/core/content'
 
 const note = (start: number, end: number): Note => ({ midi: 74, start, end, role: 'clara', phrase: 0, syllable: 'la', bar: 0, beat: 0, dur: 1 })
@@ -20,6 +20,13 @@ it('the gap is measured against the bar that holds its start', () => {
     { start: 0, end: 6.5 },
     { start: 8.5, end: 12 },
   ])
+})
+
+it('a section keeps at most 2.5 s of pause at each end', () => {
+  const song = { notes: [note(20, 22), note(30, 32)] }
+  expect(trimSection(song, { start: 10, end: 50 })).toEqual({ start: 17.5, end: 34.5 })
+  expect(trimSection(song, { start: 19, end: 33 })).toEqual({ start: 19, end: 33 })
+  expect(trimSection({ notes: [] }, { start: 10, end: 50 })).toEqual({ start: 10, end: 50 })
 })
 
 it('an empty role set has no spans', () => {

@@ -9,7 +9,7 @@ import type { DrawState, Marks } from '../draw/canvas'
 import { draw as drawRoll, octaveVote, ROLL_SPOT, rollTimeAt, rollWindow } from '../draw/roll'
 import { barsPerPage, draw as drawStaff, pageOf, staffSpot, staffTimeAt } from '../draw/staff'
 import { icon, shapes } from '../icons'
-import { abRange, einsatzRange, leadInRange, ownSpans, phraseRange, type RepeatKind, sectionAt, snapToBar } from '../repeat'
+import { abRange, einsatzRange, leadInRange, ownSpans, phraseRange, type RepeatKind, sectionAt, snapToBar, trimSection } from '../repeat'
 import { Takes } from '../takes'
 import { wake } from '../wake-lock'
 
@@ -73,6 +73,8 @@ export function entryCountdown(song: Song, roles: RoleId[], t: number, tempo: nu
 
 /** Under this many px of sideways movement a pointer down and up is a tap, else a swipe. */
 const TAP_PX = 8
+/** A tap on the roll or staff snaps to a note onset at most this far away. */
+const SNAP_SEC = 1
 /** Coasting after a swipe: speed decays with this time constant, s, and stops under COAST_STOP px/s. */
 const COAST_TAU = 0.325
 const COAST_STOP = 10
@@ -519,11 +521,11 @@ export class GuPractice extends LitElement {
     this.requestFrame(step)
   }
 
-  /** Marker to the onset (any role) nearest the time under x of `c`; the view follows it again. */
+  /** Seek to the nearest onset (any role) within SNAP_SEC of the tap, else to the tap time. */
   private tapAt(c: HTMLCanvasElement, x: number) {
     const time = this.axis(c).at(this.view ?? this.heard(), x)
     const near = this.loaded!.song.notes.reduce<number | null>((a, n) => (a === null || Math.abs(n.start - time) < Math.abs(a - time) ? n.start : a), null)
-    this.seek(Math.max(0, near ?? time))
+    this.seek(Math.max(0, near !== null && Math.abs(near - time) <= SNAP_SEC ? near : time))
   }
 
   /** Song time the singer hears now: the playback position minus the delay (drawing and readout use it; transport and seek keep `t`). */
@@ -567,8 +569,9 @@ export class GuPractice extends LitElement {
   private pickSection(s: Section) {
     this.section = s
     this.pointA = null
-    this.setRange('section', leadInRange(s))
-    this.leadInTo(s.start)
+    const t = trimSection(this.loaded!.song, s)
+    this.setRange('section', leadInRange(t))
+    this.leadInTo(t.start)
   }
 
   /** Seek to the lead-in landing before `start`. */
