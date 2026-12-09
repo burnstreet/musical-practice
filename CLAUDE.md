@@ -12,6 +12,8 @@ Use `./mp.ps1 <command>` (PowerShell 7, repo root) for every common operation in
 - This repo is the engine only and public: no song data, no production names or role lists in code. Songs live in a private production repo next to this one (`../<production>-content`, with its own CLAUDE.md); its `mp.ps1` forwards here with `-Content`, so `serve`, `pack` and `tool <name>` run with the production as working directory, and `dev` serves its songs (`tools/dev.mjs`). See ADR 0007.
 - Packing content (in the production repo; its CI does this on push): `./mp.ps1 pack --out <dir> --strict` (packs the editor's `web/data/` as it is). Needs `PITCH_PASSWORD`; never write the password into files, commits, logs or memory.
 
+- User docs exist twice: `README.md` / `README.de.md` and `docs/pipeline.en.md` / `docs/pipeline.md`. A change to one goes into both.
+
 ## Agent skills
 
 ### Issue tracker

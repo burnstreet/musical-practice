@@ -1,5 +1,7 @@
 # Pipeline: von Aufnahme und Noten zur Übungsseite
 
+[English](pipeline.en.md) · Deutsch
+
 Die Lieder einer Produktion liegen in einem eigenen, privaten Repo (Content-Root,
 `<produktion>-content` neben diesem Repo). Alle Befehle laufen dort;
 dessen `mp.ps1` reicht an das `mp.ps1` der Engine weiter und setzt den Content-Root
@@ -102,7 +104,7 @@ segmentierten Töne; damit ist die Seite schon benutzbar, aber ungenau.
 
 Ziel ist immer das Score-JSON (`work/score/NN_score.json`): Liste von Noten
 mit `bar`, `beat`, `dur` (in Vierteln), `midi`, `name`, optional `lyric`,
-`section`, `role`. Drei Wege dorthin:
+`section`, `role`. Vier Wege dorthin:
 
 ### 3a. Vektor-PDF (Finale/Maestro-Font)
 
@@ -295,7 +297,7 @@ Für den Dialog-Trainer: die gesprochenen Zeilen je Rolle, mit Ton.
 ./mp.ps1 tool subtract_vocals NN
 ffmpeg ... (1c)
 ./mp.ps1 tool extract_pitch_nn NN work\subtracted\NN_vocals.wav "Titel" --method crepe --audio NN_mix.mp3 --stem-file vocals=NN_vocals.mp3 --stem-file no_vocals=NN_no_vocals.mp3 --mix work\decoded\NN_mix.wav
-./mp.ps1 tool score_from_pdf <pdf> work\score\NN_score.json --key-flats N       (oder abc_to_score / score_from_musicxml)
+./mp.ps1 tool score_from_pdf <pdf> work\score\NN_score.json --key-flats N       (oder abc_to_score / score_from_musicxml / audio_to_score)
 ./mp.ps1 tool align_score work\score\NN_score.json work\pitch\NN.json work\pitch\NN_aligned.json --bpm B --passes P --snap
 ./mp.ps1 tool spectrogram work\subtracted\NN_vocals.wav web\data\NN_spec.png --json web\data\NN.json --range-db 35
 ```

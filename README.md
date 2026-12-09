@@ -1,8 +1,12 @@
 # Gesangs-Übetool
 
+English · [Deutsch](README.de.md)
+
 Practice app for the cast of a musical. A singer plays a song with or without the sung voices, sings along and sees live whether the pitch matches the written melody of their role. Spoken scenes can be rehearsed against the other roles' lines. Runs as an offline-capable PWA; the songs ship as an encrypted bundle behind a shared password, so the app can be hosted publicly without opening the songs to everyone.
 
 **Demo:** *Trial by Jury* (Gilbert & Sullivan), password `trial`: [burnstreet.github.io/trial-by-jury-demo](https://burnstreet.github.io/trial-by-jury-demo/), content repo [trial-by-jury-demo](https://github.com/burnstreet/trial-by-jury-demo).
+
+The demo shows the app's features, built from free sources (1949 recording, karaoke MIDI). It lacks some of the preparation a real production gets, above all a careful alignment of notes and recording. The musical this app was built for cannot be shown: we have no rights to distribute it.
 
 ## Features
 
@@ -31,7 +35,7 @@ Human:
 - checks every song in the editor (`./mp.ps1 serve`) and by singing it - for alignment of notes and audio & text
 - picks the password, sets the `PITCH_PASSWORD` secret, enables Pages
 
-AI (Claude Code in the content repo, see `docs/pipeline.md`):
+AI (Claude Code in the content repo, see [docs/pipeline.en.md](docs/pipeline.en.md)):
 
 - separates vocals, extracts pitch, converts scores, aligns them to the recording (`align-song` skill)
 - reports score errors it finds through the alignment (bar, beat, note)
@@ -62,7 +66,7 @@ This repo is the engine: app, editor, tools. Each production (a musical) has two
 - a private content repo with the songs in plain text (`sources/`, `scores/`, `web/data/`), `production.json`, `public/` (logo, icons), `salt`, `engine.ref` (engine tag to build with) and a small `mp.ps1` that calls this one with `-Content`;
 - a public site repo whose `gh-pages` branch holds only the built app and the encrypted bundle, pushed by the content repo's CI.
 
-Publishing: `docs/pipeline.md`, section 7. Decision: `docs/adr/0007-engine-content-site-split.md`.
+Publishing: [docs/pipeline.en.md](docs/pipeline.en.md), section 7. Decision: `docs/adr/0007-engine-content-site-split.md`.
 
 ## Development
 
