@@ -1,5 +1,7 @@
 # Pipeline: von Aufnahme und Noten zur Übungsseite
 
+[English](pipeline.en.md) · Deutsch
+
 Die Lieder einer Produktion liegen in einem eigenen, privaten Repo (Content-Root,
 `<produktion>-content` neben diesem Repo). Alle Befehle laufen dort;
 dessen `mp.ps1` reicht an das `mp.ps1` der Engine weiter und setzt den Content-Root
@@ -14,8 +16,8 @@ als Arbeitsverzeichnis:
 | Ordner | Inhalt | Git |
 |---|---|---|
 | `sources/audio/Musik`, `sources/audio/Playback` | Vollmix und Playback als MP3, Dateiname beginnt mit `NN ` | Produktion |
-| `sources/text/` | Liedtexte (docx) und Notenblätter (pdf) | Produktion |
-| `scores/` | Transkriptionen: `NN.abc` (Erstfassung von Hand), `NN.musicxml` (für MuseScore) | Produktion |
+| `sources/text/` | Liedtexte (docx), Notenblätter (pdf), optional `NN_words.txt` (mehrsilbige Wörter, wenn der Liedtext nur als Bild vorliegt; für `hyphenate_lyrics`) | Produktion |
+| `scores/` | Transkriptionen: `NN.abc` (Erstfassung von Hand), `NN.musicxml` (für MuseScore), `angepasst/NN.musicxml` (in MuseScore korrigiert, gewinnt) | Produktion |
 | `work/` | Zwischenergebnisse: `decoded/`, `subtracted/`, `pitch/`, `score/`, `edits/` | Produktion, ignoriert |
 | `web/data/` | Was der Editor lädt: `NN.json` (ein Lied je Eintrag in `sources/config.json`), `NN_*.mp3`, `NN_spec.png` | Produktion |
 | `tools/` | Skripte | Engine |
@@ -46,7 +48,16 @@ Sample-Versatz per Kreuzkorrelation, prüft Drift und Restenergie, schreibt
 
 Zieht das Playback mit per-Frequenz angepasster Verstärkung vom Mix ab.
 Ergebnis `work/subtracted/NN_vocals.wav` und `NN_backing.wav`. Für Lieder, deren
-Playback nicht sauber ausgerichtet ist, stattdessen Demucs (`htdemucs`) verwenden.
+Playback nicht sauber ausgerichtet ist oder fehlt, stattdessen Demucs (CPU, etwa
+ein Mehrfaches der Liedlänge; in der Lied-Konfiguration `backing: demucs`):
+
+```
+demucs -n htdemucs --two-stems vocals -o work/demucs "sources\audio\Musik\NN ....mp3"
+```
+
+`setup` installiert Demucs nicht (zieht torch nach); einmalig separat, z. B.
+`pipx install demucs`. Ergebnis `work/demucs/htdemucs/<name>/vocals.wav` und
+`no_vocals.wav`; in 1c statt der `work\subtracted\`-Dateien kodieren.
 
 ### 1c. MP3s für die Seite
 
@@ -93,7 +104,7 @@ segmentierten Töne; damit ist die Seite schon benutzbar, aber ungenau.
 
 Ziel ist immer das Score-JSON (`work/score/NN_score.json`): Liste von Noten
 mit `bar`, `beat`, `dur` (in Vierteln), `midi`, `name`, optional `lyric`,
-`section`, `role`. Drei Wege dorthin:
+`section`, `role`. Vier Wege dorthin:
 
 ### 3a. Vektor-PDF (Finale/Maestro-Font)
 
@@ -164,6 +175,18 @@ Notenkopf „Schrägstrich“) wird zu `spoken: true`: in der App mit Rhythmus u
 Silbe angezeigt, nie bewertet. Im Editor setzt oder löscht der Knopf „Rap“ das
 Flag für die ausgewählten Noten.
 
+### 3d. Ohne Noten: Entwurf aus der Aufnahme
+
+```
+./mp.ps1 tool audio_to_score NN "sources\audio\Musik\NN ....mp3" --beats 4 --title "..."
+```
+
+Braucht `work/pitch/NN.json` (Schritt 2). Quantisiert die Tonhöhenspur auf ein
+Achtelraster mit festem Tempo (Beat-Tracking, `--bpm` als Vorgabe), bestimmt die
+Tonart und zieht leiterfremde Töne auf die Dur-Tonleiter. Schreibt
+`scores/NN.musicxml` und `work/score/NN_score.json`; danach in MuseScore
+korrigieren (3c).
+
 ## 4. Partitur an die Aufnahme ausrichten
 
 ```
@@ -223,6 +246,13 @@ Ablauf: phrases → im Produktions-Repo committen → pushen. Gepackt wird, was 
 Editor zeigt und speichert (`web/data/`), es gibt keine eigene Pack-Kopie.
 
 1. Phrasen vergeben (schreibt `web/data/NN.json` neu): `./mp.ps1 tool phrases NN`
+   - Abschnitte (Refrain, Strophen) erkennt `pack` selbst aus den Phrasen.
+     `./mp.ps1 tool sections NN` schreibt sie fest in `web/data/NN.json`, wenn
+     sie im Editor nachbearbeitet werden sollen; gespeicherte Abschnitte gewinnen.
+   - Silbentrennung („Nie-“ „mand“) aus der MusicXML nachtragen, ohne neu
+     auszurichten (Editor-Korrekturen bleiben): `./mp.ps1 tool hyphenate_lyrics [--write] [NN ...]`.
+     Ohne `--write` nur Bericht. Fehlt die Trennung in den Noten, nimmt es die
+     Wörter des Liedtext-DOCX und aus `sources/text/NN_words.txt`.
 2. Die geänderten `web/data/` im Produktions-Repo committen.
 3. Auf `main` des Produktions-Repos pushen. Dessen Workflow checkt die Engine in
    der Version aus `engine.ref` aus, baut mit `MP_PRODUCTION` (Titel, Logo,
@@ -240,6 +270,26 @@ Lokal ansehen: `./mp.ps1 serve` → http://localhost:8765/
 (Liederliste und Titel aus `sources/config.json`, Range-Requests, speichert Notenänderungen aus dem Editiermodus nach
 `web/data/<id>.json`, mit Zeitstempel-Kopie in `work/edits/`).
 
+## 8. Skript (Sprechszenen)
+
+Für den Dialog-Trainer: die gesprochenen Zeilen je Rolle, mit Ton.
+
+1. Einmalig aus dem Skript-DOCX: `./mp.ps1 tool script_parse "sources\text\....docx"`
+   schreibt `web/data/script.json` (Szenen, Liedeinsätze, Sprecher,
+   Regieanweisungen nach Farbe: `--direction-colors`, `--song-color`) und
+   druckt einen Bericht. `--force` überschreibt ein bestehendes Skript.
+   Regeln: `specs/script-parser.spec.md`.
+2. Im Editor (`./mp.ps1 serve`, Ansicht „Skript“) Zeilen, Sprecher und
+   Regieanweisungen korrigieren.
+3. Sprachausgabe je Zeile mit der Stimme ihrer Rolle (Engine und Stimme je Rolle
+   in `sources/config.json`): `./mp.ps1 tool script_render`. XTTS-v2 läuft lokal
+   auf der GPU (einmalig `./mp.ps1 setup -Tts`), OpenAI braucht `OPENAI_API_KEY`.
+   Rendert nur Zeilen ohne Ton (Dateiname = Hash der Zeile) und löscht verwaiste
+   MP3s; `--test` erzeugt eine Hörprobe je Rolle in `work/voice-test/`. Nie in CI.
+   Regeln: `specs/tts-renderer.spec.md`.
+
+`pack` packt `script.json` und `web/data/script/` mit.
+
 ## Komplettlauf für ein neues Lied mit Noten-PDF
 
 ```
@@ -247,7 +297,7 @@ Lokal ansehen: `./mp.ps1 serve` → http://localhost:8765/
 ./mp.ps1 tool subtract_vocals NN
 ffmpeg ... (1c)
 ./mp.ps1 tool extract_pitch_nn NN work\subtracted\NN_vocals.wav "Titel" --method crepe --audio NN_mix.mp3 --stem-file vocals=NN_vocals.mp3 --stem-file no_vocals=NN_no_vocals.mp3 --mix work\decoded\NN_mix.wav
-./mp.ps1 tool score_from_pdf <pdf> work\score\NN_score.json --key-flats N       (oder abc_to_score / score_from_musicxml)
+./mp.ps1 tool score_from_pdf <pdf> work\score\NN_score.json --key-flats N       (oder abc_to_score / score_from_musicxml / audio_to_score)
 ./mp.ps1 tool align_score work\score\NN_score.json work\pitch\NN.json work\pitch\NN_aligned.json --bpm B --passes P --snap
 ./mp.ps1 tool spectrogram work\subtracted\NN_vocals.wav web\data\NN_spec.png --json web\data\NN.json --range-db 35
 ```
