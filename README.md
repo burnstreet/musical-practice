@@ -4,12 +4,21 @@ Practice app for the cast of a musical. A singer plays a song with or without th
 
 **Demo:** *Trial by Jury* (Gilbert & Sullivan), password `trial`: [burnstreet.github.io/trial-by-jury-demo](https://burnstreet.github.io/trial-by-jury-demo/), content repo [trial-by-jury-demo](https://github.com/burnstreet/trial-by-jury-demo).
 
+## Features
+
+- **The real recording, not MIDI:** practise against the cast recording; your own voice muted only where your role sings, the others stay.
+- **Your notes, live:** staff with lyrics of all roles, piano roll with your pitch line, octave-independent, so every voice uses the same material.
+- **Feedback that says what to drill:** hit rate, too high / too low, entries after rests, per section and phrase, one coaching sentence, trend over weeks.
+- **Practise in steps:** tempo 70–100 % without pitch change, loop a phrase or section, backing only.
+- **Spoken scenes:** the other roles speak their lines (pre-rendered TTS), the app waits for yours.
+- **Private and offline:** one shared password, everything encrypted, downloaded once, works without network on phone and desktop, installable as an app. No accounts, nothing recorded or uploaded.
+
 ## Making a production
 
 You need:
 
 - per song the full recording (MP3) and ideally the playback without vocals
-- the score: vector PDF, MusicXML, MIDI or scans
+- the score: vector PDF, MusicXML or scans; without one, a draft from the recording (MIDI: see the demo's build script)
 - lyrics and the role list (who sings which bars), for spoken scenes the script
 - a private content repo (copy the demo's layout) and a public site repo with GitHub Pages
 - Windows with PowerShell 7; `./mp.ps1 setup` installs the rest
@@ -19,7 +28,7 @@ Human:
 - gets the sources and the rights to use them
 - fixes the score in MuseScore where the transcription is wrong (scans need it most)
 - names each song's form and roles once
-- checks every song in the editor (`./mp.ps1 serve`) and by singing it
+- checks every song in the editor (`./mp.ps1 serve`) and by singing it - for alignment of notes and audio & text
 - picks the password, sets the `PITCH_PASSWORD` secret, enables Pages
 
 AI (Claude Code in the content repo, see `docs/pipeline.md`):
