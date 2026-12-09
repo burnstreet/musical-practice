@@ -1,5 +1,35 @@
 # Gesangs-Übetool
 
+Practice app for the cast of a musical. A singer plays a song with or without the sung voices, sings along and sees live whether the pitch matches the written melody of their role. Spoken scenes can be rehearsed against the other roles' lines. Runs as an offline-capable PWA; the songs ship as an encrypted bundle behind a shared password, so the app can be hosted publicly without opening the songs to everyone.
+
+**Demo:** *Trial by Jury* (Gilbert & Sullivan), password `trial`: [burnstreet.github.io/trial-by-jury-demo](https://burnstreet.github.io/trial-by-jury-demo/), content repo [trial-by-jury-demo](https://github.com/burnstreet/trial-by-jury-demo).
+
+## Making a production
+
+You need:
+
+- per song the full recording (MP3) and ideally the playback without vocals
+- the score: vector PDF, MusicXML, MIDI or scans
+- lyrics and the role list (who sings which bars), for spoken scenes the script
+- a private content repo (copy the demo's layout) and a public site repo with GitHub Pages
+- Windows with PowerShell 7; `./mp.ps1 setup` installs the rest
+
+Human:
+
+- gets the sources and the rights to use them
+- fixes the score in MuseScore where the transcription is wrong (scans need it most)
+- names each song's form and roles once
+- checks every song in the editor (`./mp.ps1 serve`) and by singing it
+- picks the password, sets the `PITCH_PASSWORD` secret, enables Pages
+
+AI (Claude Code in the content repo, see `docs/pipeline.md`):
+
+- separates vocals, extracts pitch, converts scores, aligns them to the recording (`align-song` skill)
+- reports score errors it finds through the alignment (bar, beat, note)
+- writes `web/data/`, phrases, script and spoken lines, and the build scripts for odd sources (the demo builds from MIDI)
+
+A push to the content repo's `main` builds, packs and publishes the site.
+
 ## Common tasks
 
 `./mp.ps1 <command>` (PowerShell, any cwd; `./mp.ps1 help` lists all). All commands put the mise tools on PATH when mise is installed, so the pinned versions are used.
@@ -24,3 +54,17 @@ This repo is the engine: app, editor, tools. Each production (a musical) has two
 - a public site repo whose `gh-pages` branch holds only the built app and the encrypted bundle, pushed by the content repo's CI.
 
 Publishing: `docs/pipeline.md`, section 7. Decision: `docs/adr/0007-engine-content-site-split.md`.
+
+## Development
+
+Spec-driven, test-first, mostly done by Claude Code with the skills in `.claude/skills/`.
+
+- **Specs (SDD):** `specs/*.spec.md`, one per module, business logic apart from screens. Each holds its requirements and Gherkin scenarios; those scenarios are the acceptance tests and run as tests (Vitest, pytest-bdd). A spec changes before the code does.
+- **TDD:** failing scenario or test first, then the smallest code that passes (`tdd`, `ponytail` skills).
+- **Domain:** terms in `GLOSSARY.md`, decisions as ADRs in `docs/adr/`.
+- **Work items:** markdown files under `.scratch/<feature>/` (`to-spec`, `to-tickets`, `implement-spec` skills).
+- **Commits:** `./mp.ps1 setup` activates the pre-commit hook (husky; `git config core.hooksPath` then shows `.husky/_`). The hook runs `./mp.ps1 precommit -Staged`; never skip it with `--no-verify`. Before a commit, review agents check the change (code review, security, simplify). PRs merge without squash.
+
+## License
+
+[AGPL-3.0-or-later](LICENSE). Productions (songs, scores, recordings) are not part of this repo and keep their own licenses.
