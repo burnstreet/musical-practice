@@ -8,6 +8,15 @@ Practice app for the cast of a musical. A singer plays a song with or without th
 
 The demo shows the app's features, built from free sources (1949 recording, karaoke MIDI). It lacks some of the preparation a real production gets, above all a careful alignment of notes and recording. The musical this app was built for cannot be shown: we have no rights to distribute it.
 
+<p>
+<img src="docs/screenshots/menu.png" width="200" alt="Song list with role selection">
+<img src="docs/screenshots/sing.png" width="200" alt="Singing: staff, piano roll and pitch meter">
+<img src="docs/screenshots/text-others.png" width="200" alt="Spoken scene: another role speaks">
+<img src="docs/screenshots/text-your-turn.png" width="200" alt="Spoken scene: your turn">
+</p>
+
+*Demo on a phone: songs for your role · singing along · spoken scene, others speak · your turn.*
+
 ## Features
 
 - **The real recording, not MIDI:** practise against the cast recording; your own voice muted only where your role sings, the others stay.

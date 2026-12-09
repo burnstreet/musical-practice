@@ -8,6 +8,15 @@
 
 Die Demo zeigt die Funktionen der App, gebaut aus freien Quellen (Aufnahme von 1949, Karaoke-MIDI). Ihr fehlt ein Teil der Vorbereitung, die eine echte Produktion bekommt, vor allem eine sorgfältige Ausrichtung von Noten und Aufnahme. Das Musical, für das die App gebaut wurde, können wir nicht zeigen: Wir haben keine Rechte, es zu verbreiten.
 
+<p>
+<img src="docs/screenshots/menu.png" width="200" alt="Liederliste mit Rollenwahl">
+<img src="docs/screenshots/sing.png" width="200" alt="Singen: Notenzeile, Pianorolle und Tonhöhenanzeige">
+<img src="docs/screenshots/text-others.png" width="200" alt="Sprechszene: eine andere Rolle spricht">
+<img src="docs/screenshots/text-your-turn.png" width="200" alt="Sprechszene: du bist dran">
+</p>
+
+*Demo auf dem Handy: Lieder deiner Rolle · Mitsingen · Sprechszene, andere sprechen · du bist dran.*
+
 ## Funktionen
 
 - **Die echte Aufnahme, kein MIDI:** Üben mit der Aufnahme des Ensembles; die eigene Stimme ist nur stumm, wo die eigene Rolle singt, die anderen bleiben hörbar.
