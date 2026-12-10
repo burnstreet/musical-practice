@@ -149,6 +149,7 @@ function world(ctx: any) {
     settings,
     live: null,
     returnTo: null,
+    autoplay: false,
     route: (to: string) => {
       location.hash = to
     },
@@ -658,6 +659,42 @@ export default steps(({ Given, When, Then }) => {
     expect(chip(ctx, label).getAttribute('aria-pressed')).toBe('true')
     expect(ctx.loop).toBe(ctx.before)
   })
+  // Next song
+  Given(/^the songs ((?:"\w+" \[[\w,]*\](?:, | and )?)+) are ready$/, async (ctx, list) => {
+    world(ctx)
+    const metas = [...list.matchAll(/"(\w+)" \[([\w,]*)\]/g)].map((m) => ({ ...ctx.data.meta, id: m[1], roles: m[2].split(',') }))
+    ctx.app.library.songs = () => metas
+    ctx.app.library.isReady = () => true
+    await screen(ctx)
+  })
+  Given(/^a pass is running$/, async (ctx) => {
+    await at(ctx, 0)
+    await play(ctx)
+  })
+  Given(/^the "Nächstes Lied" toggle is on and a pass is running$/, async (ctx) => {
+    await at(ctx, 0)
+    await tap(ctx, ctx.el.shadowRoot!.querySelector('.toggle') as HTMLElement)
+    await play(ctx)
+  })
+  Given(/^the option to skip songs without my role is off$/, (ctx) => {
+    world(ctx)
+    settings.set({ skipSilent: false })
+  })
+  When(/^the song ends$/, async (ctx) => {
+    ctx.engineL.ended?.forEach((fn: () => void) => {
+      fn()
+    })
+    await settle(ctx.el)
+  })
+  When(/^the shell shows song "(\w+)"$/, async (ctx, id) => {
+    ctx.el.songId = id
+    await settle(ctx.el)
+  })
+  Then(/^engine\.unload ran$/, (ctx) => expect(ctx.calls).toContain('unload'))
+  Then(/^playback started again$/, (ctx) => {
+    expect(ctx.calls.filter((c: string) => c === 'play')).toHaveLength(2)
+  })
+  Then(/^the transport shows "Abspielen"$/, (ctx) => expect(byLabel(ctx.el, 'Abspielen')).not.toBeNull())
   Then(/^the chips are (".+)$/, (ctx, list) => {
     const labels = [...ctx.el.shadowRoot!.querySelectorAll('.chip')].map((c: Element) => c.textContent!.trim())
     expect(labels).toEqual([...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]))

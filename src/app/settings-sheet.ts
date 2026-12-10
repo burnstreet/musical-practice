@@ -211,6 +211,9 @@ export class GuSettingsSheet extends LitElement {
                 ? html`<p role="alert">${MIC_DENIED}</p>`
                 : ''
         }
+        <h3>Nächstes Lied</h3>
+        <label><input type="checkbox" .checked=${s.skipSilent} @change=${(e: Event) => settings.set({ skipSilent: (e.target as HTMLInputElement).checked })} /> Lieder überspringen, in denen ich nicht singe</label>
+
         <h3><label for="mic">Mikrofon</label></h3>
         <select id="mic" @change=${(e: Event) => this.chooseMic((e.target as HTMLSelectElement).value)}>
           <option value="" ?selected=${!s.micDeviceId}>Automatisch (eingebautes Mikrofon)</option>

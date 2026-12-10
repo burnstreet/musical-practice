@@ -36,6 +36,8 @@ export interface AppContext extends ShellDeps {
   live: { songId: string; song: LoadedSong; session: Session; repeat?: RepeatState; takes?: Takes } | null
   /** Where the practice screen's back button goes instead of songs (a song cue of the run-through sets it); shell clears it on routes outside practice and results except itself, the run-through clears it on the way back. */
   returnTo: Route | null
+  /** Set on song-end advance: the next practice enter starts playing, then clears it. */
+  autoplay: boolean
   openSettings(): void
   /** Resolves when the singer may play (sheet confirmed or already seen). */
   ensureHeadphoneSheet(): Promise<void>

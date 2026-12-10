@@ -68,6 +68,7 @@ export class GuApp extends LitElement {
       settings,
       live: null,
       returnTo: null,
+      autoplay: false,
       route: (to) => {
         location.hash = to
       },

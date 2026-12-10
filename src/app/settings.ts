@@ -36,6 +36,10 @@ export interface Settings {
   installHintSeen: boolean
   roles: RoleId[]
   mode: Mode
+  /** Practice: when a song ends, go on to the next one and play it. */
+  autoNext: boolean
+  /** With autoNext: pass over songs without any of my roles. */
+  skipSilent: boolean
   /** Mic input device, '' = auto (the phone's built-in mic). */
   micDeviceId: string
   /** Last tab of the mode switch. */
@@ -59,6 +63,8 @@ const DEFAULTS: Settings = {
   installHintSeen: false,
   roles: [],
   mode: 'all',
+  autoNext: false,
+  skipSilent: true,
   micDeviceId: '',
   tab: 'songs',
   dialog: DIALOG,

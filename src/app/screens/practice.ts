@@ -167,8 +167,9 @@ export class GuPractice extends LitElement {
     .repeat .line { display: flex; align-items: center; gap: 8px; min-height: 32px; }
     .repeat .label { flex: none; font-size: 12px; color: var(--muted); }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { height: 40px; padding: 0 14px; border-radius: 20px; font-size: 14px; }
-    .chip[aria-pressed='true'] { background: var(--accent); color: var(--ink); }
+    .chip, .toggle { height: 40px; padding: 0 14px; border-radius: 20px; font-size: 14px; }
+    .chip[aria-pressed='true'], .toggle[aria-pressed='true'] { background: var(--accent); color: var(--ink); }
+    .toggle { margin-left: auto; }
     .status { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .intro { flex: none; margin-left: auto; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; }
     .progress { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
@@ -199,7 +200,7 @@ export class GuPractice extends LitElement {
       .roll canvas { position: absolute; inset: 12px 10px 8px; width: calc(100% - 20px); height: calc(100% - 20px); } /* not in the row's size */
       .transport { gap: 8px; }
       .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-      .chip { flex: none; height: 32px; padding: 0 12px; font-size: 13px; }
+      .chip, .toggle { flex: none; height: 32px; padding: 0 12px; font-size: 13px; }
       .round { width: 46px; height: 46px; }
       .main { width: 60px; height: 60px; }
     }
@@ -221,7 +222,7 @@ export class GuPractice extends LitElement {
       .repeat .line { min-height: 24px; }
       .intro { height: 24px; }
       .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-      .chip { flex: none; height: 32px; padding: 0 10px; font-size: 13px; }
+      .chip, .toggle { flex: none; height: 32px; padding: 0 10px; font-size: 13px; }
       .round { width: 40px; height: 40px; }
       .main { width: 52px; height: 52px; }
     }
@@ -338,6 +339,11 @@ export class GuPractice extends LitElement {
     const ctx = getContext()
     const { library, engine, pitch, settings } = ctx
     const s = settings.get()
+    const auto = ctx.autoplay // taken first: a failing load must not leave it for the next screen
+    ctx.autoplay = false
+    this.mic = false
+    this.view = null
+    this.frames = []
     // Back from results: same session, engine still loaded (results may have set repeat/tempo/seek).
     const back = ctx.live?.songId === this.songId ? ctx.live : null
     const loaded = back?.song ?? (await library.getSong(this.songId))
@@ -360,7 +366,7 @@ export class GuPractice extends LitElement {
         if (current) current.t = t
       })
       engine.on('enter', (n) => current?.mic && current.session.enter(current.loaded!.song.notes.indexOf(n)))
-      engine.on('ended', () => current?.pause())
+      engine.on('ended', () => current?.ended())
       // paused elsewhere (settings calibration): the transport and the pass follow
       engine.on('pause', () => current?.playing && current.pause())
     }
@@ -372,6 +378,23 @@ export class GuPractice extends LitElement {
     ctx.live = { songId: this.songId, song: loaded, session: this.session, takes: this.takes }
     this.t = engine.time()
     this.loaded = loaded
+    if (auto) await this.play()
+  }
+
+  /** Song over: pause; with autoNext, go on to the next song. */
+  private ended() {
+    const ctx = getContext()
+    const { library, settings, route } = ctx
+    const s = settings.get()
+    const all = library.songs()
+    const at = all.findIndex((x) => x.id === this.songId)
+    const next =
+      s.autoNext && at >= 0 ? all.slice(at + 1).find((x) => library.isReady(x.id) && (!s.skipSilent || x.roles.some((r) => s.roles.includes(r)))) : undefined
+    this.pause()
+    if (!next) return
+    leaveSession(ctx)
+    ctx.autoplay = true
+    route(`#/practice/${next.id}`)
   }
 
   private async startMic() {
@@ -795,6 +818,10 @@ export class GuPractice extends LitElement {
             ([k, label]) =>
               html`<button class="chip" data-kind=${k} aria-pressed=${k === 'off' ? this.kind === 'off' : this.kind === k} @click=${() => this.pick(k)}>${k === 'ab' && this.kind === 'ab' && !this.repeat ? 'B setzen' : label}</button>`,
           )}
+          <button class="toggle" aria-pressed=${s.autoNext} @click=${() => {
+            settings.set({ autoNext: !s.autoNext })
+            this.requestUpdate()
+          }}>Nächstes Lied</button>
         </div>
       </div>
       <div class="progress">
