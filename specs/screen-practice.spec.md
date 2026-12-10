@@ -132,7 +132,7 @@ Selector row `repeatLabel` with chips `repeatValues`. One kind active at a time;
 - `skipPrev`: goes to the start of the latest own span whose start lies more than `LEAD_IN_SEC` before now, else nowhere. Landing = `seekLeadIn(span.start)`. Disabled when no such span or my role set is empty.
 - `skipNext`: goes to the first own span whose lead-in landing lies after now. Landing as above. Disabled when none or my role set is empty.
 - Skip while Einsatz is on and the target is another span: the repeat moves to that span (range, lead-in). Skip with any other repeat: range stays, playback goes to the landing and wraps at the range end as usual.
-- Jump button, one slot: `introSkip` while the playback position lies before the lead-in landing (`leadInStart`) of the first sung note of any role; else `toMine` while it lies before the landing of my first own span. Press: `seekLeadIn` of that start (`toMine` with Einsatz on moves the repeat there, like skip). Hidden otherwise. After the jump the position is on the landing, so the button moves on or goes. The playback position, not the heard time, which still lies the delay before the landing.
+- Jump button, one slot: `introSkip` while the playback position lies before the lead-in landing (`leadInStart`) of the first sung note of any role; else `toMine` while it lies before the landing of my first own span. Press: `seekLeadIn` of that start (`toMine` with Einsatz on moves the repeat there, like skip). Hidden otherwise. After the jump the position is on the landing, so the button moves on or goes. The playback position, not the heard time, which while playing lags the delay behind.
 - Play row: `phraseStart`, `skipPrev`, play/pause, `skipNext`, `tempo`, mic. The jump button sits on the `repeatLabel` line, right.
 
 ## Progress bar and sections
@@ -494,6 +494,13 @@ Feature: Browse while paused
 
   Scenario: tap moves the marker to an onset within 1 s
     Given the screen paused at 2.0
+    When I swipe the roll 150 px to the left
+    And I tap the roll at 7.5 s
+    Then time() is 8
+    And the roll shows 8.0 at its playhead spot
+
+  Scenario: the tapped onset stands at the marker despite the delay
+    Given a delay of 0.3 s and the screen paused at 2.0
     When I swipe the roll 150 px to the left
     And I tap the roll at 7.5 s
     Then time() is 8

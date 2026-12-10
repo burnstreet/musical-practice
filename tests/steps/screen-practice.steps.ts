@@ -838,7 +838,7 @@ export default steps(({ Given, When, Then }) => {
   When(/^I press it$/, (ctx) => tap(ctx, jumpButton(ctx)!))
   Given(/^a delay of ([\d.]+) s and the heard time ([\d.]+)$/, (ctx, d, t) => {
     ctx.delay = +d
-    return at(ctx, +t + +d)
+    return at(ctx, +t) // paused: heard = playback time
   })
   Then(/^the button "Intro überspringen" is not shown and the jump button reads "([^"]+)"$/, (ctx, label) => {
     expect(intro(ctx)).toBeUndefined()
@@ -858,15 +858,16 @@ export default steps(({ Given, When, Then }) => {
   const rollCanvas = (ctx: any) => ctx.el.shadowRoot!.querySelector('.roll canvas') as HTMLCanvasElement
   const pointer = (c: HTMLCanvasElement, type: string, x: number) =>
     c.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 50, pointerId: 1, bubbles: true }))
-  /** View time from where the roll drew the marker (the playhead, dashed 3/4): x = 180 + (marker − view) × 75. */
+  /** View time from where the roll drew the marker (the playhead, dashed 3/4) at the paused heard time: x = 180 + (marker − view) × 75. */
   const rollView = (ctx: any) => {
     const log = ctx.draws.roll as [string, ...unknown[]][]
     const dash = log.findLastIndex(([k, a]) => k === 'setLineDash' && String(a) === '3,4')
     const x = log.slice(dash).find(([k]) => k === 'moveTo')![1] as number
-    return ctx.time - ctx.app.pitch.delay() - (x - 180) / PX_PER_S
+    return ctx.time - (x - 180) / PX_PER_S
   }
   const viewBox = (ctx: any): HTMLElement | null => ctx.el.shadowRoot!.querySelector('.progress .view')
-  Given(/^the screen (paused|playing) at ([\d.]+)$/, async (ctx, how, t) => {
+  Given(/^(?:a delay of ([\d.]+) s and )?the screen (paused|playing) at ([\d.]+)$/, async (ctx, delay, how, t) => {
+    if (delay) ctx.delay = +delay
     await screen(ctx)
     if (how === 'playing') await play(ctx)
     await tick(ctx, +t)

@@ -129,7 +129,7 @@ The run-up before a skip or a Section or Own-span repeat: 3 s before the target,
 _Avoid_: Pre-roll, count-in
 
 **Heard time**:
-The song position the singer hears now: playback time minus the pitch engine's delay. Staff, piano roll and cents readout draw at heard time; transport and seek use playback time.
+The song position the singer hears now: playing, playback time minus the pitch engine's delay, but not before where play or the last seek started (nothing of it is heard yet); paused, the playback time, so a tapped note is where the marker stands. Staff, piano roll and cents readout draw at heard time; transport and seek use playback time.
 _Avoid_: Playhead time
 
 **Ready song**:
