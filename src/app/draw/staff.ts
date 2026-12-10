@@ -113,15 +113,26 @@ const EPS = 1e-6
 
 /**
  * Beam groups: per role, runs of eighths and shorter back to back (each starts where the previous written value ends)
- * in the same bar and beat (quarter). A run of one note keeps its flags and is left out.
+ * in the same bar and beat (quarter). A run of one note keeps its flags and is left out. Roles with the same rhythm
+ * share one group: each entry is a column of the notes sounding together, one beam over all.
  */
-export function beamGroups(notes: Note[]): Note[][] {
-  const groups: Note[][] = []
+export function beamGroups(notes: Note[]): Note[][][] {
+  const groups = new Map<string, Note[][]>()
   const short = (n: Note) => noteValue(n.dur).base <= 0.5
   for (const role of new Set(notes.map((n) => n.role))) {
     let run: Note[] = []
     const close = () => {
-      if (run.length > 1) groups.push(run)
+      if (run.length > 1) {
+        const key = run.map((n) => `${n.bar}:${n.beat}:${written(n)}`).join('|')
+        if (!groups.has(key))
+          groups.set(
+            key,
+            run.map(() => []),
+          )
+        run.forEach((n, i) => {
+          groups.get(key)![i].push(n)
+        })
+      }
       run = []
     }
     for (const n of notes.filter((n) => n.role === role).sort((a, b) => a.bar - b.bar || a.beat - b.beat)) {
@@ -133,7 +144,7 @@ export function beamGroups(notes: Note[]): Note[][] {
     }
     close()
   }
-  return groups
+  return [...groups.values()]
 }
 
 /**
@@ -310,9 +321,8 @@ export function layoutPage(bars: number[], onsets: PageOnset[], o: PageOptions):
 }
 
 /**
- * The scrolling staff's endless row, lyric font at full size. Room ∝ time up to a quarter, so the row moves at one
- * speed through sixteenths, eighths and quarters, over bar lines too; longer values get less (^SPACING), the row slows
- * there. Per bar, px per quarter = the least that keeps every minimum distance, at least `o.width`.
+ * The scrolling staff's endless row, lyric font at full size. Each onset gets `o.width` px per quarter of time ^ SPACING,
+ * or its minimum distance when that is more.
  */
 export function layoutStrip(bars: number[], onsets: PageOnset[], o: PageOptions): PageLayout {
   const mins = pageMins(
@@ -322,7 +332,6 @@ export function layoutStrip(bars: number[], onsets: PageOnset[], o: PageOptions)
     onsets.map((p) => p.hyphen ?? 0),
     o,
   )
-  const weight = (d: number) => (d <= 1 ? d : d ** SPACING)
   const [barX, barW, xs]: number[][] = [[], [], []]
   let x = 0
   bars.forEach((b, i) => {
@@ -334,16 +343,14 @@ export function layoutStrip(bars: number[], onsets: PageOnset[], o: PageOptions)
       return
     }
     const beats = onsets.filter((p) => p.bar === b).map((p) => p.beat)
-    const w = beats.map((beat, j) => weight(Math.max((beats[j + 1] ?? o.barQ) - beat, 1e-3)))
     // the room after the last onset runs over the bar line up to the next bar's first onset
     const lead = mins[i + 1]?.[0] ?? 0
-    const need = beats.map((_, j) => m[j + 1] + (j === beats.length - 1 ? lead : 0))
-    const scale = Math.max(o.width, ...need.map((n, j) => n / w[j]))
     let at = x + m[0]
-    for (const wj of w) {
+    beats.forEach((beat, j) => {
       xs.push(at)
-      at += wj * scale
-    }
+      const need = m[j + 1] + (j === beats.length - 1 ? lead : 0)
+      at += Math.max(need, Math.max((beats[j + 1] ?? o.barQ) - beat, 0) ** SPACING * o.width)
+    })
     barW.push(at - lead - x)
     x = at - lead
   })
@@ -609,7 +616,7 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   if (shift) {
     ctx.font = `700 ${11 * s}px ${FONT}` // the "8" under the clef: written an octave above the sound
     ctx.textAlign = 'center'
-    ctx.fillText('8', 15 * s - off, y(-2.5))
+    ctx.fillText('8', 15 * s - off, y(-5)) // below the clef's tail
     ctx.textAlign = 'left'
   }
   ctx.font = `${16 * s}px ${MUSIC}`
@@ -689,18 +696,22 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   // Beam groups: all stems one way (the head farthest from the middle line decides), each ending on the beam
   const stemX = (n: Note, up: boolean) => x(n) + (up ? 5 : -5) * s
   const groups = beamGroups(notes)
-  const beamed = new Map<Note, { up: boolean; tip: number }>()
+  // stem: from where the column's one stem starts, on the note drawing it (mine first); null for the other heads
+  const beamed = new Map<Note, { up: boolean; tip: number; stem: number | null }>()
   for (const g of groups) {
-    const steps = g.map((n) => notePos(n, song, fifths).step)
-    const up = steps.reduce((a, v) => (Math.abs(v - 4) > Math.abs(a - 4) ? v : a)) < 4
+    const steps = g.map((col) => col.map((n) => notePos(n, song, fifths).step))
+    const up = steps.flat().reduce((a, v) => (Math.abs(v - 4) > Math.abs(a - 4) ? v : a)) < 4
+    // the beam's distance counts from the head nearest it
     const tips = beamTips(
-      g.map((n, i) => [stemX(n, up), y(steps[i])]),
+      g.map((col, i) => [stemX(col[0], up), y(up ? Math.max(...steps[i]) : Math.min(...steps[i]))]),
       up,
       28 * s,
       24 * s,
     )
-    g.forEach((n, i) => {
-      beamed.set(n, { up, tip: tips[i] })
+    g.forEach((col, i) => {
+      const owner = col.find(mine) ?? col[0]
+      const far = y(up ? Math.min(...steps[i]) : Math.max(...steps[i]))
+      for (const n of col) beamed.set(n, { up, tip: tips[i], stem: n === owner ? far : null })
     })
   }
 
@@ -725,8 +736,8 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
       ctx.moveTo(nx - rx - 3.5 * s, y(st)) // and above
       ctx.lineTo(nx + rx + 3.5 * s, y(st))
     }
-    if (base < 4) {
-      ctx.moveTo(sx, ny)
+    if (base < 4 && beam?.stem !== null) {
+      ctx.moveTo(sx, beam?.stem ?? ny)
       ctx.lineTo(sx, tip)
     }
     ctx.stroke()
@@ -769,7 +780,8 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   }
 
   // Beams from tip towards the heads: one over the group, a second between neighbouring sixteenths, a stub for a lone one
-  for (const g of groups) {
+  for (const cols of groups) {
+    const g = cols.map((col) => col[0])
     const { up } = beamed.get(g[0])!
     const [a, b] = [g[0], g.at(-1)!]
     const [xa, xb, ya, yb] = [stemX(a, up), stemX(b, up), beamed.get(a)!.tip, beamed.get(b)!.tip]
@@ -783,7 +795,7 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
       ctx.lineTo(x0, at(x0) + dir * 4 * s)
       ctx.fill()
     }
-    ctx.fillStyle = colour(a)
+    ctx.fillStyle = colour(cols[0].find(mine) ?? a)
     beam(xa - 0.75, xb + 0.75, 0) // over the stems' line width
     const sixteenth = g.map((n) => noteValue(n.dur).base === 0.25)
     g.forEach((n, i) => {

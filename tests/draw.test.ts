@@ -285,13 +285,13 @@ describe('scrolling row layout', () => {
   const on = (bar: number, beat: number, label = 10): PageOnset => ({ bar, beat, label, acc: false })
   const gaps = (xs: number[]) => xs.slice(1).map((x, i) => x - xs[i])
 
-  it('gives sixteenths, eighths and quarters the same room per beat, so the row moves at one speed', () => {
-    const r = layoutStrip([0], [on(0, 0), on(0, 1), on(0, 1.5), on(0, 1.75), on(0, 2)], opts)
+  it('gives a quarter more room than an eighth, less than twice (time ^ 0.6)', () => {
+    const r = layoutStrip([0], [on(0, 0), on(0, 1), on(0, 1.5), on(0, 1.75), on(0, 2)], { ...opts, width: 200 })
     const [q, e, s] = gaps(r.xs)
-    expect(q).toBeCloseTo(2 * e)
-    expect(e).toBeCloseTo(2 * s)
+    expect(q).toBeCloseTo(e * 2 ** 0.6)
+    expect(e).toBeCloseTo(s * 2 ** 0.6)
   })
-  it('keeps that speed over the bar line', () => {
+  it('keeps the spacing over the bar line', () => {
     const r = layoutStrip(
       [0, 1],
       [0, 1, 2, 3].flatMap((b) => [on(0, b), on(1, b)]).sort((a, b) => a.bar - b.bar || a.beat - b.beat),
@@ -308,17 +308,17 @@ describe('scrolling row layout', () => {
     expect(half).toBeGreaterThan(quarter)
     expect(half).toBeLessThan(2 * quarter)
   })
-  it('makes a dense bar faster, never squeezing a syllable', () => {
-    const r = layoutStrip([0], [on(0, 0, 60), on(0, 0.5, 60), on(0, 1)], opts)
-    expect(gaps(r.xs)[0]).toBeGreaterThanOrEqual(60 + opts.sep - 1e-6)
-    expect(gaps(r.xs)[1]).toBeCloseTo(gaps(r.xs)[0]) // the second eighth needs less, keeps the speed
+  it('widens only the gap a syllable needs, never squeezing it', () => {
+    const r = layoutStrip([0], [on(0, 0, 60), on(0, 0.5, 0), on(0, 1, 0)], opts)
+    expect(gaps(r.xs)[0]).toBeGreaterThanOrEqual(60 / 2 + opts.sep - 1e-6)
+    expect(gaps(r.xs)[1]).toBeLessThan(gaps(r.xs)[0]) // the second eighth needs less and gets less
   })
 })
 
 describe('beams', () => {
   const n = (beat: number, dur: number, role = 'chor', bar = 0) =>
     ({ start: bar * 4 + beat, end: bar * 4 + beat + dur, midi: 67, syllable: 'la', role, phrase: 0, bar, beat, dur }) as Note
-  const beats = (groups: Note[][]) => groups.map((g) => g.map((x) => x.beat))
+  const beats = (groups: Note[][][]) => groups.map((g) => g.map((col) => col[0].beat))
 
   it('beams back-to-back eighths of one beat', () => {
     expect(beats(beamGroups([n(0, 0.5), n(0.5, 0.5), n(1, 0.5), n(1.5, 0.5), n(2, 1)]))).toEqual([
@@ -339,11 +339,20 @@ describe('beams', () => {
     expect(beamGroups([n(3.5, 0.5), n(0, 0.5, 'chor', 1)])).toEqual([])
     expect(beamGroups([n(0, 1), n(1, 1)])).toEqual([])
   })
-  it('beams each role on its own', () => {
+  it('beams roles with the same rhythm once, as chords', () => {
     const g = beamGroups([n(0, 0.5, 'lena'), n(0, 0.5, 'chor'), n(0.5, 0.5, 'lena'), n(0.5, 0.5, 'chor')])
-    expect(g.map((x) => x.map((y) => y.role))).toEqual([
-      ['lena', 'lena'],
-      ['chor', 'chor'],
+    expect(g.map((x) => x.map((col) => col.map((y) => y.role)))).toEqual([
+      [
+        ['lena', 'chor'],
+        ['lena', 'chor'],
+      ],
+    ])
+  })
+  it('beams roles with different rhythms on their own', () => {
+    const g = beamGroups([n(0, 0.5, 'lena'), n(0.5, 0.5, 'lena'), n(0, 0.75, 'chor'), n(0.75, 0.25, 'chor')])
+    expect(beats(g)).toEqual([
+      [0, 0.5],
+      [0, 0.75],
     ])
   })
 
