@@ -25,6 +25,7 @@ function fake(ctx: any) {
   ctx.notReady = new Set<string>()
   ctx.badges = {} as Record<string, number>
   ctx.routed = [] as string[]
+  ctx.synced = 0
   ctx.c = {
     settings,
     route: (to: string) => ctx.routed.push(to),
@@ -34,6 +35,7 @@ function fake(ctx: any) {
       roles: () => ctx.roles,
       isReady: (id: string) => !ctx.notReady.has(id),
       hasScript: () => false,
+      sync: async () => void ctx.synced++,
       onProgress: (fn: (p: DownloadProgress) => void) => {
         const prev = ctx.emit
         ctx.emit = (p: DownloadProgress) => {
@@ -120,6 +122,13 @@ export default steps(({ Given, When, Then }) => {
     await mount(ctx)
     chip(ctx, name)!.click()
     await settle(ctx.el)
+  })
+  When(/^sync ends with an error$/, async (ctx) => {
+    ctx.emit({ doneBytes: 30 * MB, totalBytes: 95 * MB, readySongs: [], done: true, error: 'failed: x' })
+    await settle(ctx.el)
+  })
+  Then(/^sync runs again$/, (ctx) => {
+    expect(ctx.synced).toBe(1)
   })
   When(/^sync finishes without error$/, async (ctx) => {
     ctx.emit({ doneBytes: 95 * MB, totalBytes: 95 * MB, readySongs: [], done: true })

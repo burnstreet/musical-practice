@@ -112,7 +112,7 @@ button{font-family:inherit;cursor:pointer}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8E05A","options":["#C8E05A","#8FD16A","#FFD166","#FFFFFF"]},"initAt":{"editor":null},"initVon":{"editor":null},"initBis":{"editor":null},"initSel":{"editor":null},"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#CFE566","options":["#CFE566","#8FD16A","#FFD166","#FFFFFF"]},"initAt":{"editor":null},"initVon":{"editor":null},"initBis":{"editor":null},"initSel":{"editor":null},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
 items() {
   return [
@@ -140,7 +140,7 @@ v(k, d) {
 }
 renderVals() {
   const p = this.props;
-  const accent = p.accent ?? '#C8E05A';
+  const accent = p.accent ?? '#CFE566';
   const items = this.items();
   const last = items.length - 1;
   const at = this.v('at', p.initAt ?? 6);
@@ -178,7 +178,7 @@ renderVals() {
       isBis: bis === i,
       selected: selected ? 'true' : 'false',
       who: me(it) ? 'Lena · du' : it.role,
-      whoColor: me(it) ? accent : '#A9D3F7',
+      whoColor: me(it) ? accent : '#BDDEFA',
       dirColor: '#CFE0F5',
       text: shown(it, i),
       style: 'display:block;width:100%;box-sizing:border-box;text-align:left;border:0;border-left:4px solid ' + (inRange ? accent : 'transparent') + ';background:' + (selected ? '#17498C' : 'transparent') + ';color:#FFFFFF;padding:6px 10px;border-radius:0 12px 12px 0;opacity:' + op,
@@ -198,7 +198,7 @@ renderVals() {
     tailPad: sel !== null ? '120px' : '0px',
     rangeLabel: 'Wiederholung · ' + lines + (lines === 1 ? ' Zeile' : ' Zeilen'),
     selWho: s ? (s.t === 'line' ? (me(s) ? 'Lena · du' : s.role) : s.t === 'dir' ? 'Regie' : 'Lied') : '',
-    selColor: s && me(s) ? accent : '#A9D3F7',
+    selColor: s && me(s) ? accent : '#BDDEFA',
     selText: s ? shown(s, sLo) + (more > 0 ? ' (+' + more + (more === 1 ? ' Zeile)' : ' Zeilen)') : '') : '',
     selIsVon: sel !== null && sLo === von ? 'true' : 'false',
     selIsBis: sel !== null && sHi === bis ? 'true' : 'false',

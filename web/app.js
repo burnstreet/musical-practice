@@ -28,7 +28,7 @@ import { initScript } from './script-editor.js'
     drag = null,
     dirty = false
   // roles (voices) -> colours, readable on the board blue (>= 4.5:1 on #17498C) and apart from the selection orange #F08C14
-  const ROLE_PALETTE = ['#A9D3F7', '#C8E05A', '#FFA69E', '#7FE0B5', '#D9B8F5', '#F59BC8']
+  const ROLE_PALETTE = ['#BDDEFA', '#CFE566', '#FFA69E', '#7FE0B5', '#D9B8F5', '#F59BC8']
   // the roll's own colours
   const C = { board: '#17498C', blackKey: '#15427F', line: '#3F78BF', label: '#CFE0F5', phrase: '#FF6F61', white: '#fff' }
   let roleColor = {},
@@ -58,7 +58,7 @@ import { initScript } from './script-editor.js'
     const x = c.getContext('2d')
     x.drawImage(img, 0, 0)
     x.globalCompositeOperation = 'source-in'
-    x.fillStyle = '#A9D3F7'
+    x.fillStyle = '#BDDEFA'
     x.fillRect(0, 0, c.width, c.height)
     return c
   }

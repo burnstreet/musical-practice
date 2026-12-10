@@ -58,7 +58,7 @@ button{font-family:inherit;cursor:pointer}
 <span style="flex:1;min-width:0"><span style="display:block;font-size:12px;font-weight:700;color:#1F5FAB">Jetzt kommt ein Lied · Lena singt mit</span><span style="display:block;font-family:'Fraunces',serif;font-size:20px;font-weight:600;margin-top:2px">Lied 4 · [Liedtitel]</span></span>
 </div>
 <div style="display:flex;gap:8px">
-<a href="Main.dc.html" style="flex:1;height:48px;border-radius:24px;background:#C8E05A;color:#0F2F57;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="#0F2F57" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Lied üben</a>
+<a href="Main.dc.html" style="flex:1;height:48px;border-radius:24px;background:#CFE566;color:#0F2F57;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="#0F2F57" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Lied üben</a>
 <a href="Play.dc.html" style="flex:1;height:48px;border-radius:24px;border:2px solid #1F5FAB;color:#1F5FAB;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;box-sizing:border-box">Weiter im Text</a>
 </div>
 </div>
@@ -69,7 +69,7 @@ button{font-family:inherit;cursor:pointer}
 <a href="Turn.dc.html" aria-label="Zurück zum vorigen Eintrag" style="width:52px;height:52px;border-radius:26px;background:#17498C;display:flex;align-items:center;justify-content:center">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 5v14L9 12z"/><path d="M5 5v14" stroke-linecap="round"/></svg>
 </a>
-<button aria-label="Pause" style="width:64px;height:64px;border-radius:32px;background:#C8E05A;border:0;display:flex;align-items:center;justify-content:center">
+<button aria-label="Pause" style="width:64px;height:64px;border-radius:32px;background:#CFE566;border:0;display:flex;align-items:center;justify-content:center">
 <svg width="26" height="26" viewBox="0 0 24 24" fill="#0F2F57" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
 </button>
 <button aria-label="Szene wiederholen ist aus" aria-pressed="false" style="width:52px;height:52px;border-radius:26px;background:#17498C;border:0;display:flex;align-items:center;justify-content:center">
@@ -92,7 +92,7 @@ const items = [
 const n = items.length;
 const past = items.map(([role, text], i) => ({
   role: role === 'Lena' ? 'Lena · du' : role, text,
-  who: role === 'Lena' ? '#C8E05A' : '#A9D3F7',
+  who: role === 'Lena' ? '#CFE566' : '#BDDEFA',
   fade: String(0.35 + 0.5 * (i + 1) / n),
 }));
 return { past };

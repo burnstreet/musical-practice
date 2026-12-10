@@ -260,13 +260,14 @@ export default steps(({ Given, When, Then }) => {
     world(ctx)
     settings.set({ mode: m as any })
   })
-  When(/^I tap the voicetrack button twice$/, async (ctx) => {
+  const pressedMode = (ctx: any) => [...ctx.el.shadowRoot!.querySelectorAll('.mode button[aria-pressed="true"]')].map((b: Element) => b.textContent!.trim())
+  When(/^I tap the voicetrack segment "([^"]+)"$/, async (ctx, label) => {
     await screen(ctx)
     expect(ctx.mode).toBe('all')
-    await tap(ctx, button(ctx, 'Voicetrack'), 2)
+    await tap(ctx, button(ctx, label))
   })
-  Then(/^the button shows "([^"]+)" and engine mode is (\w+)$/, (ctx, label, m) => {
-    expect(button(ctx, 'Voicetrack').textContent).toContain(label)
+  Then(/^only the segment "([^"]+)" is active and engine mode is (\w+)$/, (ctx, label, m) => {
+    expect(pressedMode(ctx)).toEqual([label])
     expect(ctx.mode).toBe(m)
     expect(settings.get().mode).toBe(m)
   })
@@ -467,16 +468,17 @@ export default steps(({ Given, When, Then }) => {
     expect(byLabel(ctx.el, 'Mikrofon aktiv') ?? byLabel(ctx.el, 'Mikrofon aus')).toBeNull()
     expect(ctx.calls).not.toContain('pitch.start')
     expect(ctx.mode).toBe('all')
-    expect(button(ctx, 'Voicetrack').textContent).toContain('alle Stimmen')
+    expect(pressedMode(ctx)).toEqual(['Alle'])
     await play(ctx)
     await pause(ctx)
     expect(location.hash).toBe('#/practice/08') // listen only: pause just pauses
   })
 
   // Tempo
-  When(/^I tap tempo three times$/, async (ctx) => {
+  When(/^I open the tempo choice and pick "(\d+)%"$/, async (ctx, v) => {
     await screen(ctx)
-    for (const t of [100, 90, 80]) await press(ctx, `Tempo ${t} Prozent`)
+    await press(ctx, 'Tempo 100 Prozent')
+    await tap(ctx, [...(ctx.el.shadowRoot!.querySelectorAll('.tempo-pick button') as NodeListOf<HTMLElement>)].find((b) => b.textContent!.trim() === `${v}%`)!)
   })
   Then(/^the button shows "(\d+)%" and engine tempo is (\d+)$/, (ctx, shown, t) => {
     expect(byLabel(ctx.el, `Tempo ${shown} Prozent`)!.textContent!.trim()).toBe(`${shown}%`)
@@ -588,6 +590,23 @@ export default steps(({ Given, When, Then }) => {
     await screen(ctx)
     await tap(ctx, chip(ctx, label))
   })
+  const sheet = (ctx: any) => ctx.el.shadowRoot!.querySelector('gu-section-sheet') as HTMLElement | null
+  const sheetRows = (ctx: any) => [...sheet(ctx)!.shadowRoot!.querySelectorAll<HTMLElement>('li button')]
+  const pickSection = async (ctx: any, name: string) => {
+    await (sheet(ctx) as any).updateComplete
+    await tap(ctx, sheetRows(ctx).find((b) => b.querySelector('.name')!.textContent === name)!)
+  }
+  Then(/^the section list shows "([^"]+)" and "([^"]+)", focus on "([^"]+)"$/, async (ctx, a, b, focused) => {
+    await (sheet(ctx) as any).updateComplete
+    expect(sheetRows(ctx).map((r) => r.querySelector('.name')!.textContent)).toEqual([a, b])
+    expect(sheet(ctx)!.shadowRoot!.activeElement?.querySelector('.name')?.textContent).toBe(focused)
+    expect(ctx.loop ?? null).toBeNull() // opening the list changes nothing yet
+  })
+  When(/^I pick "([^"]+)" in the section list$/, (ctx, name) => pickSection(ctx, name))
+  Then(/^the section list is closed and the repeat range is the range \[([\d.]+),([\d.]+)\] with lead-in$/, (ctx, a, b) => {
+    expect(sheet(ctx)).toBeNull()
+    expect(ctx.loop).toMatchObject({ start: +a, end: +b, leadIn: true })
+  })
   When(/^playback runs on into phrase (\d+)$/, (ctx, i) => tick(ctx, ctx.data.song.phrases[+i].start + 1))
   When(/^I tap the progress bar at a time inside phrase (\d+)$/, async (ctx, i) => {
     const input = ctx.el.shadowRoot!.querySelector('input[aria-label="Position"]') as HTMLInputElement
@@ -615,7 +634,7 @@ export default steps(({ Given, When, Then }) => {
   Then(/^no repeat range is set$/, (ctx) => expect(ctx.loop ?? null).toBeNull())
   Then(/^no repeat range is set and no status line is shown$/, (ctx) => {
     expect(ctx.loop ?? null).toBeNull()
-    expect(status(ctx)).toBeNull()
+    expect(status(ctx)!.textContent!.trim()).toBe('') // the live region stays, empty
   })
   Then(/^no repeat range is set and the chip reads "([^"]+)"$/, (ctx, label) => {
     expect(ctx.loop ?? null).toBeNull()
@@ -691,6 +710,7 @@ export default steps(({ Given, When, Then }) => {
     sections(ctx)
     await at(ctx, 30)
     await tap(ctx, chip(ctx, 'Abschnitt'))
+    await pickSection(ctx, 'Refrain')
     expect(ctx.loop).toMatchObject({ start: 24, end: 40 })
     ctx.calls.length = 0
   })
@@ -813,8 +833,21 @@ export default steps(({ Given, When, Then }) => {
     world(ctx)
     ctx.data.song.notes = [note(69, +t, +t + 1, 'tom', 0), note(74, +t + 2, +t + 3, 'clara', 0)] // not mine first: any role counts
   })
+  const jumpButton = (ctx: any) => ctx.el.shadowRoot!.querySelector('button.intro') as HTMLElement | null
   Then(/^the button "Intro überspringen" is visible$/, (ctx) => expect(intro(ctx)).toBeDefined())
-  When(/^I press it$/, (ctx) => tap(ctx, intro(ctx)!))
+  When(/^I press it$/, (ctx) => tap(ctx, jumpButton(ctx)!))
+  Given(/^a delay of ([\d.]+) s and the heard time ([\d.]+)$/, (ctx, d, t) => {
+    ctx.delay = +d
+    return at(ctx, +t + +d)
+  })
+  Then(/^the button "Intro überspringen" is not shown and the jump button reads "([^"]+)"$/, (ctx, label) => {
+    expect(intro(ctx)).toBeUndefined()
+    expect(jumpButton(ctx)!.textContent!.trim()).toBe(label)
+  })
+  Then(/^time\(\) is ([\d.]+) and no jump button is shown$/, (ctx, t) => {
+    expect(ctx.time).toBe(+t)
+    expect(jumpButton(ctx)).toBeNull()
+  })
   Then(/^the button "Intro überspringen" is not shown$/, async (ctx) => {
     await screen(ctx)
     expect(intro(ctx)).toBeUndefined()

@@ -2,11 +2,12 @@
   --bg: #1f5fab;
   --surface: #17498c;
   --line: #3f78bf;
-  --accent: #c8e05a;
+  /* accent, muted and other: at least 4.5:1 on --bg as small text (WCAG AA) */
+  --accent: #cfe566;
   --ink: #0f2f57;
   --text: #ffffff;
   --muted: #cfe0f5;
-  --other: #a9d3f7;
+  --other: #bddefa;
   /* results: too high / too low, told apart by arrows too */
   --high: #ffb35c;
   --low: #8fe3ff;

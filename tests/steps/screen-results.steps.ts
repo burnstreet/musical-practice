@@ -218,7 +218,7 @@ export default steps(({ Given, When, Then }) => {
     expect([...(await root(ctx)).querySelectorAll('.row .name b')].map((x) => x.textContent!.trim())).toEqual([a, b]),
   )
   Then(/^there is no "Abschnitte" tab$/, async (ctx) =>
-    expect([...(await root(ctx)).querySelectorAll('[role=tab]')].map((x) => x.textContent!.trim())).toEqual(['Gesamt', 'Phrasen']),
+    expect([...(await root(ctx)).querySelectorAll('.tabs button')].map((x) => x.textContent!.trim())).toEqual(['Gesamt', 'Phrasen']),
   )
   Then(/^there are (\d+) hit bars, (\d+) of them empty$/, async (ctx, n, empty) => {
     const bars = [...(await root(ctx)).querySelectorAll('.bars.hits > i')]

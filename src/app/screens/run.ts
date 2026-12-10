@@ -1,10 +1,11 @@
-import { css, html, LitElement, svg } from 'lit'
+import { css, html, LitElement, nothing, svg } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import type { RoleId } from '../../core/content'
 import { CUE_DEFAULTS, type Cue, groupTurns, hintText, repeatRange, type Turn } from '../../core/cue'
 import type { ScriptItem } from '../../core/types'
 import { getContext } from '../context'
 import { type Dialog, type DialogDeps, openDialog, unlockAudio } from '../dialog'
+import { announceScreen } from '../focus'
 import { icon, shapes } from '../icons'
 import type { DialogSettings } from '../settings'
 import { oneDecimalDe } from '../settings-sheet'
@@ -61,6 +62,12 @@ const WAVE = (w: number, h: number) =>
   html`<svg class="wave" width=${w} height=${h} viewBox="0 0 44 20" aria-hidden="true"><g fill="currentColor"><rect x="0" y="7" width="4" height="6" rx="2"/><rect x="8" y="3" width="4" height="14" rx="2"/><rect x="16" y="0" width="4" height="20" rx="2"/><rect x="24" y="5" width="4" height="10" rx="2"/><rect x="32" y="2" width="4" height="16" rx="2"/><rect x="40" y="7" width="4" height="6" rx="2"/></g></svg>`
 
 const PAST = 14
+/** The key went to a button or field: Space is theirs, not the run's. */
+const isOnControl = (e: Event) => {
+  const path = e.composedPath()
+  // a row keeps Space for Weiter/pause (focus returns to it when its sheet closes); a modal over the screen keeps it for itself
+  return path.some((x) => x instanceof HTMLDialogElement) || (path[0] as Element | undefined)?.closest?.('button:not(.row), input, select, textarea, a') != null
+}
 
 /** Run-through `#/text/{sceneId}[/{itemId}]` (artboards D2–D4, Desktop D2). The shell sets `sceneId` and `itemId`; tests set `deps`. */
 export class GuRun extends LitElement {
@@ -73,7 +80,7 @@ export class GuRun extends LitElement {
     selected: { state: true },
   }
   static styles = css`
-    :host { position: relative; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; height: 100vh; height: 100dvh; padding: 16px; overflow: hidden;
+    :host { position: relative; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; height: 100vh; height: 100dvh; padding: 16px; overflow-y: auto; /* scrolls only when large text no longer fits */
       background: var(--bg); color: var(--text); font-family: var(--font-body); }
     button { font: inherit; color: inherit; cursor: pointer; border: 0; }
     button:disabled { cursor: default; opacity: 0.5; }
@@ -149,8 +156,8 @@ export class GuRun extends LitElement {
     .row { display: block; width: 100%; min-height: 44px; box-sizing: border-box; flex: none; text-align: left; background: transparent; border-left: 4px solid transparent; border-radius: 0 12px 12px 0; padding: 6px 10px; }
     .row.in { border-left-color: var(--accent); }
     .current.in { border-left: 6px solid var(--accent); }
-    .row[aria-pressed='true'] { background: var(--surface); }
-    .row.before { opacity: 0.7; }
+    .row[aria-expanded='true'] { background: var(--surface); }
+    .row.before .said { color: var(--muted); }
     .row .who, .row .said, .row .dir { display: block; }
     .row .said { color: var(--text); }
     .row .hidden, .first .hidden { gap: 6px; padding: 5px 0 3px; }
@@ -165,6 +172,7 @@ export class GuRun extends LitElement {
     .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; max-width: 760px; margin: 0 auto; box-sizing: border-box; background: var(--surface); border-radius: 22px 22px 0 0;
       padding: 10px 16px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -10px 28px rgba(8, 30, 60, 0.5); animation: sheet-up 220ms ease-out; }
     @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
     .grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); align-self: center; }
     .first { display: flex; flex-wrap: wrap; padding: 0 4px; font-size: 14px; line-height: 1.35; }
     .first .who { flex-basis: 100%; }
@@ -192,9 +200,9 @@ export class GuRun extends LitElement {
       nav { display: flex; flex-direction: column; gap: 6px; flex: 0 1 300px; overflow-y: auto; }
       nav h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 20px; font-weight: 600; }
       nav button { display: flex; align-items: center; gap: 12px; border-radius: 14px; padding: 8px 12px; min-height: 48px; background: var(--surface); text-align: left; }
-      nav button[aria-current='true'] { background: var(--card); color: var(--ink); }
+      nav button[aria-current='page'] { background: var(--card); color: var(--ink); }
       nav .n { width: 30px; height: 30px; border-radius: 15px; background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex: none; }
-      nav [aria-current='true'] .n { background: var(--accent); color: var(--ink); }
+      nav [aria-current='page'] .n { background: var(--accent); color: var(--ink); }
       nav .t { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; }
       nav .m { font-size: 12px; flex: none; }
       main { max-width: 760px; position: relative; } /* the sheet covers the flow column, not the scene list */
@@ -256,6 +264,15 @@ export class GuRun extends LitElement {
   updated(changed: Map<string, unknown>) {
     if ((changed.has('sceneId') || changed.has('itemId')) && this.sceneId) this.open().catch(console.error)
     this.scrollToHere()
+    if (changed.has('selected')) this.focusSheet(changed.get('selected') as string | null)
+    if (changed.has('dialog') && this.dialog) announceScreen(this.renderRoot) // the shell finds no heading: the scene loads after its first render
+  }
+
+  /** The row sheet opened: focus its first button. It closed with focus inside: back to the row. */
+  private focusSheet(was: string | null) {
+    const root = this.renderRoot as ShadowRoot
+    if (this.selected) root.querySelector<HTMLElement>('.sheet button')?.focus()
+    else if (was && !root.activeElement) root.querySelector<HTMLElement>(`button.row[data-id="${CSS.escape(was)}"]`)?.focus()
   }
 
   /** Paused at a new position: the flow scrolls the `here` marker into the upper third. */
@@ -307,13 +324,13 @@ export class GuRun extends LitElement {
   /** Space bar: `Weiter` in my turn, pause/resume elsewhere. Escape closes the sheet. */
   private onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && !this.settingsOpen) this.selected = null
-    if (e.key !== ' ' || e.repeat || !this.dialog || this.settingsOpen) return
-    e.preventDefault() // no scrolling, no click on a focused button
+    if (e.key !== ' ' || e.repeat || !this.dialog || this.settingsOpen || isOnControl(e)) return
+    e.preventDefault() // no scrolling
     if (this.mine()) this.send('tap')
     else this.send(this.dialog.cue.state === 'paused' ? 'resume' : 'pause')
   }
   private onKeyUp = (e: KeyboardEvent) => {
-    if (e.key === ' ' && !this.settingsOpen) e.preventDefault()
+    if (e.key === ' ' && !this.settingsOpen && !isOnControl(e)) e.preventDefault()
   }
 
   /** Phone locked or app switched: pause, which also stores the position. */
@@ -392,14 +409,14 @@ export class GuRun extends LitElement {
       </header>
       ${
         d.missed
-          ? html`<div class="missed" role="status">${ALERT}<span>Nichts gehört, nach ${CUE_DEFAULTS.hardTimeoutMs / 1000} s weitergemacht.</span><button @click=${() => this.send('back')}>Nochmal</button></div>`
+          ? html`<div class="missed" role="status">${ALERT}<span>Nichts gehört, nach ${d.options.hardTimeoutMs / 1000} s weitergemacht.</span><button @click=${() => this.send('back')}>Nochmal</button></div>`
           : ''
       }
       <div class="layout">
         <nav aria-label="Szenen">
           <h2>Szenen</h2>
           ${scenes.map(
-            (x, i) => html`<button aria-current=${x.id === scene.id} @click=${() => {
+            (x, i) => html`<button aria-current=${x.id === scene.id ? 'page' : nothing} @click=${() => {
               unlockAudio()
               getContext().route(runRoute(x.id))
             }}>
@@ -445,7 +462,7 @@ export class GuRun extends LitElement {
   private row(v: View, i: ScriptItem, place: { before: boolean; here: boolean; inRange: boolean; selected: boolean }) {
     return html`${place.here ? html`<div class="here">${icon(shapes.go, 12)}<span>Hier geht es weiter</span><i></i></div>` : ''}
       ${v.ends.from === i.id ? TAG.from : ''}
-      <button class="row ${place.inRange ? 'in' : ''} ${place.before && !place.selected ? 'before' : ''}" data-id=${i.id} data-keep aria-pressed=${place.selected} @click=${() => (this.selected = i.id)}>${this.said(v, i, place.before)}</button>
+      <button class="row ${place.inRange ? 'in' : ''} ${place.before && !place.selected ? 'before' : ''}" data-id=${i.id} data-keep aria-expanded=${place.selected} @click=${() => (this.selected = i.id)}>${this.said(v, i, place.before)}</button>
       ${v.ends.to === i.id ? TAG.to : ''}`
   }
 
@@ -567,22 +584,15 @@ export class GuRun extends LitElement {
     if (cue.state !== 'playing' || !next[0] || !isMine(next[0], v.roles)) return ''
     const wraps = next.at(-1)!.id === rangeTo
     const who = [...new Set(next.map((i) => (i.type === 'line' ? (v.names.get(i.role) ?? i.role) : '')))].join(', ')
-    return html`<div class="next">${MIC}<b>Gleich du · ${who}, ${lineLabel(next.length)}${wraps ? ' · dann wieder von vorn' : ''}</b><span>Mikro noch aus</span></div>`
+    return html`<div class="next">${MIC}<b>Gleich du · ${who}, ${lineLabel(next.length)}${wraps ? ' · dann wieder von vorn' : ''}</b><span>Mikrofon noch aus</span></div>`
   }
 
   private controls() {
     const { cue } = this.dialog!
     const rate = getContext().settings.get().dialog.rate
     const speed = html`<button class="round rate" aria-label="Sprechtempo der anderen ${oneDecimalDe(rate)}-fach" @click=${this.openSettings}>${oneDecimalDe(rate)}×</button>`
-    if (cue.state === 'paused')
-      return html`<div class="controls"><span class="spacer"></span>
-        <button class="round main" aria-label="Weiter abspielen" @click=${() => this.send('resume')}>${PLAY}</button>${speed}</div>`
-    const back = html`<button class="round" aria-label="Zurück zum vorigen Eintrag" @click=${() => this.send('back')}>${PREV}</button>`
-    if (this.mine())
-      return html`<div class="controls">${back}
-        <button class="weiter" @click=${() => this.send('tap')}>Weiter${NEXT}</button>
-        <button class="round" aria-label="Pause" @click=${() => this.send('pause')}>${PAUSE_S}</button>
-      </div>`
+    const paused = cue.state === 'paused'
+    const mine = this.mine()
     const first = cue.turn[0]
     const speaker =
       first?.type === 'line'
@@ -590,13 +600,17 @@ export class GuRun extends LitElement {
             .library.roles()
             .find((r) => r.id === first.role)?.name ?? first.role)
         : ''
-    return html`<div class="controls">${back}
+    // one pause/play button in every state, so pressing it keeps the focus on it
+    return html`<div class="controls">
+      ${paused ? html`<span class="spacer"></span>` : html`<button class="round" aria-label="Zurück zum vorigen Eintrag" @click=${() => this.send('back')}>${PREV}</button>`}
+      ${mine ? html`<button class="weiter" @click=${() => this.send('tap')}>Weiter${NEXT}</button>` : ''}
       ${
         cue.state === 'playing'
           ? html`<button class="pill" aria-label="Rest von ${speaker} überspringen" @click=${() => this.send('skip')}>${SKIP}Überspringen</button>`
           : ''
       }
-      <button class="round main" aria-label="Pause" @click=${() => this.send('pause')}>${PAUSE}</button>${speed}
+      <button class="round ${mine ? '' : 'main'}" aria-label=${paused ? 'Weiter abspielen' : 'Pause'} @click=${() => this.send(paused ? 'resume' : 'pause')}>${paused ? PLAY : mine ? PAUSE_S : PAUSE}</button>
+      ${mine ? '' : speed}
     </div>`
   }
 }

@@ -96,7 +96,7 @@ export class GuResults extends LitElement {
     .primary { height: 56px; border-radius: 28px; background: var(--accent); color: var(--ink); font-size: 16px; }
     .tabs { display: flex; gap: 4px; background: var(--surface); border-radius: 24px; padding: 4px; }
     .tabs button { flex: 1; height: 44px; border-radius: 22px; background: transparent; font-size: 14px; }
-    .tabs button[aria-selected='true'] { background: var(--accent); color: var(--ink); }
+    .tabs button[aria-pressed='true'] { background: var(--accent); color: var(--ink); }
     .high { color: var(--high); }
     .low { color: var(--low); }
     .ok { color: var(--accent); }
@@ -245,9 +245,10 @@ export class GuResults extends LitElement {
     const values = (k: 'hitPct' | 'cleanPct' | 'cents') => bars.flatMap((b) => (b[k] === null ? [] : [b[k]!]))
     const label = (b: DayBar, i: number) =>
       span === 'week' ? WEEKDAYS[new Date(utc(b.day)).getUTCDay()] : span === 'month' ? (i % 7 ? '' : dm(b.day)) : i % 4 ? '' : `KW ${kw(b.day)}`
-    const labels = html`<div class="labels" style=${style}>${bars.map((b, i) => html`<span>${label(b, i)}</span>`)}</div>`
-    const column = (cls: string, k: 'hitPct' | 'cleanPct') =>
-      html`<div class="bars ${cls}" style=${style}>${bars.map((b) =>
+    const labels = html`<div class="labels" aria-hidden="true" style=${style}>${bars.map((b, i) => html`<span>${label(b, i)}</span>`)}</div>`
+    const pcts = (k: 'hitPct' | 'cleanPct') => values(k).join(' %, ')
+    const column = (cls: string, k: 'hitPct' | 'cleanPct', said = pcts(k)) =>
+      html`<div class="bars ${cls}" role="img" aria-label=${said ? `${said} %` : 'keine Werte'} style=${style}>${bars.map((b) =>
         b[k] === null
           ? html`<i class="empty"></i>`
           : html`<i style="height:${b[k]}%">${cls === 'hits' && bars.length <= 10 ? html`<span>${b[k]}</span>` : ''}</i>`,
@@ -271,9 +272,9 @@ export class GuResults extends LitElement {
         <span class="ft"><span class="k">${ys[0]} % → </span><b>${ys.at(-1)} %</b></span></div>`
     }
     return html`
-      <div class="tabs" role="tablist" aria-label="Zeitraum">${SPANS.map(
+      <div class="tabs" role="group" aria-label="Zeitraum">${SPANS.map(
         ([v, l]) =>
-          html`<button role="tab" aria-selected=${this.span === v} @click=${() => {
+          html`<button aria-pressed=${this.span === v} @click=${() => {
             this.span = v
           }}>${l}</button>`,
       )}</div>
@@ -285,7 +286,7 @@ export class GuResults extends LitElement {
       <div class="card">
         <h2><span>Tendenz<br /><small>oben zu hoch, unten zu tief</small></span>
           ${cents.length ? html`<span class=${tone(cents.at(-1)!)}>zuletzt ${tendencyLabel(cents.at(-1)!, tol)}</span>` : ''}</h2>
-        <div class="tend" style="${style};--band:${scale(tol)}%"><i class="band"></i><i class="mid"></i>
+        <div class="tend" role="img" aria-label=${cents.map((c) => tendencyLabel(c, tol)).join(', ') || 'keine Werte'} style="${style};--band:${scale(tol)}%"><i class="band"></i><i class="mid"></i>
           <div class="cols">${bars.map(
             (b) =>
               html`<div>${
@@ -313,7 +314,7 @@ export class GuResults extends LitElement {
   private trend(t: number[]) {
     const pts = t.map((v, i) => [10 + (i * 298) / (t.length - 1), 50 - v * 0.4] as const)
     return html`<div class="card trend"><h2>Durchgänge</h2>
-      <svg viewBox="0 0 318 56" role="img" aria-label="Durchgänge">
+      <svg viewBox="0 0 318 56" role="img" aria-label="Durchgänge: ${t.join(' %, ')} % getroffen">
         <polyline points=${pts.map((q) => q.join(',')).join(' ')} fill="none" stroke="var(--accent)" stroke-width="2" />
         ${pts.map(([x, y]) => svg`<circle cx=${x} cy=${y} r="4" fill="var(--accent)" />`)}
       </svg></div>`
@@ -330,7 +331,7 @@ export class GuResults extends LitElement {
     const worst = p.worstPhrase
     return html`
       <div class="card top">
-        <div class="ring"><svg viewBox="0 0 120 120" width="112" height="112" aria-label="${p.hitPct} Prozent der Töne getroffen"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="12" /><circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(p.hitPct * 314) / 100} 314" transform="rotate(-90 60 60)" /></svg>
+        <div class="ring"><svg viewBox="0 0 120 120" width="112" height="112" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="12" /><circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(p.hitPct * 314) / 100} 314" transform="rotate(-90 60 60)" /></svg>
           <div class="c"><b>${`${p.hitPct}%`}</b><span>Töne getroffen</span></div></div>
         <div class="stats">
           <div><div class="k">Tendenz</div><div class="v ${tone(p.meanCents)}">${tendencyLabel(p.meanCents, tol)}</div></div>
@@ -374,7 +375,7 @@ export class GuResults extends LitElement {
             html`<span class="r ${r === 'above' ? 'high' : r === 'below' ? 'low' : ''}">${rl}</span>${COLS.map(([t, tl]) => {
               const n = entries.filter((e) => e.approach === r && e.timing === t).length
               const clean = r === 'ok' && t === 'ok'
-              return html`<div class="cell ${clean ? 'clean' : n ? r : 'zero'}" data-row=${r} data-col=${t} aria-label="${rl}, ${tl}: ${n}">${n}${clean ? html`<span>sauber</span>` : ''}</div>`
+              return html`<div class="cell ${clean ? 'clean' : n ? r : 'zero'}" data-row=${r} data-col=${t} role="img" aria-label="${rl}, ${tl}: ${n}">${n}${clean ? html`<span>sauber</span>` : ''}</div>`
             })}`,
         )}
       </div>
@@ -456,13 +457,13 @@ export class GuResults extends LitElement {
     const x = (ms: number) => ((ms + 300) / 900) * 318
     const y = (c: number) => 40 - Math.max(-150, Math.min(150, c)) * 0.25
     return html`
-      <div class="tabs" role="tablist" aria-label="Einsätze filtern">
+      <div class="tabs" role="group" aria-label="Einsätze filtern">
         ${[
           [false, `Daneben (${off.length})`],
           [true, `Alle (${all.length})`],
         ].map(
           ([v, l]) =>
-            html`<button role="tab" aria-selected=${this.all === v} @click=${() => {
+            html`<button aria-pressed=${this.all === v} @click=${() => {
               this.all = v as boolean
             }}>${l}</button>`,
         )}
@@ -521,9 +522,9 @@ export class GuResults extends LitElement {
           ? this.daysView(tol)
           : this.view === 'entries'
             ? this.entries(p)
-            : html`<div class="tabs" role="tablist" aria-label="Auswertung nach">${tabs.map(
+            : html`<div class="tabs" role="group" aria-label="Auswertung nach">${tabs.map(
                 ([v, l]) =>
-                  html`<button role="tab" aria-selected=${this.view === v} @click=${() => {
+                  html`<button aria-pressed=${this.view === v} @click=${() => {
                     this.view = v
                   }}>${l}</button>`,
               )}</div>

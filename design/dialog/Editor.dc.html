@@ -27,7 +27,7 @@ button{cursor:pointer}
 </div>
 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
 <span style="font-size:14px;color:#CFE0F5">Ungespeichert: 2 Einträge</span>
-<button style="height:44px;padding:0 24px;border-radius:22px;background:#C8E05A;border:0;color:#0F2F57;font-size:15px;font-weight:700">Speichern</button>
+<button style="height:44px;padding:0 24px;border-radius:22px;background:#CFE566;border:0;color:#0F2F57;font-size:15px;font-weight:700">Speichern</button>
 </div>
 </header>
 
@@ -36,7 +36,7 @@ button{cursor:pointer}
 <select style="height:40px;min-width:180px;border-radius:10px;border:0;background:#1F5FAB;color:#FFFFFF;font-size:14px;padding:0 10px"><option>Alle Rollen</option><option>Lena</option><option>Vater</option></select></label>
 <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#CFE0F5">Szene
 <select style="height:40px;min-width:180px;border-radius:10px;border:0;background:#1F5FAB;color:#FFFFFF;font-size:14px;padding:0 10px"><option>Szene 4 · [Szenentitel]</option></select></label>
-<label style="display:flex;align-items:center;gap:8px;height:40px;font-size:14px"><input type="checkbox" style="width:20px;height:20px;accent-color:#C8E05A">nur ohne Ton</label>
+<label style="display:flex;align-items:center;gap:8px;height:40px;font-size:14px"><input type="checkbox" style="width:20px;height:20px;accent-color:#CFE566">nur ohne Ton</label>
 <span style="margin-left:auto;font-size:12px;color:#CFE0F5">Stimmen und Rollen: sources/config.json</span>
 </div>
 
@@ -75,7 +75,7 @@ button{cursor:pointer}
 
 <sc-if value="{{r.isSong}}" hint-placeholder-val="{{false}}">
 <div style="display:flex;align-items:center;gap:12px;background:#0F2F57;border-radius:14px;padding:10px 12px">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C8E05A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CFE566" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
 <span style="flex:1;font-size:14px;font-weight:700">{{r.text}}</span>
 <span style="font-size:11px;color:#CFE0F5">{{r.id}}</span>
 </div>
@@ -98,7 +98,7 @@ button{cursor:pointer}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
 class Component extends DCLogic {
 renderVals() {
-const colors = { Lena: '#C8E05A', Vater: '#FFD166', Erzählerin: '#F4B6C2', Max: '#A9D3F7' };
+const colors = { Lena: '#CFE566', Vater: '#FFD166', Erzählerin: '#F4B6C2', Max: '#BDDEFA' };
 const line = (id, role, text, say, state) => ({
   id, role, text, say, isLine: true, isDirection: false, isSong: false, color: colors[role],
   bg: state === 'selected' ? '#17498C' : '#17498C', border: state === 'selected' ? '#FFFFFF' : 'transparent',

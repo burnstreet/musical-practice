@@ -19,7 +19,7 @@ Strings:
 | title | `Lied {n} · {title}` |
 | sub | `Takt {a}–{b} · {key} · {bpm} BPM` |
 | modeLabel | `Voicetrack` |
-| modeValues | `alle Stimmen` / `nur für andere` / `nur Playback` |
+| modeValues | `Alle` / `Für andere` / `Playback` (segments, short for the song list's `Alle Stimmen` / `Nur für andere` / `Nur Playback`) |
 | legendMine | `Meine Stimme · {roleNames}` |
 | legendOthers | `Andere` |
 | target | `Ziel {note}` |
@@ -32,13 +32,15 @@ Strings:
 | skipPrev | aria `Zum vorigen Einsatz` |
 | skipNext | aria `Zum nächsten Einsatz` |
 | introSkip | `Intro überspringen` |
+| toMine | `Zu meinem Einsatz` |
 | toMarker | `Zum Marker` |
 | phraseStart | aria `Zurück zum Anfang der Phrase` |
 | pause | aria `Pause` |
 | results | aria `Auswertung` (chart icon) |
-| tempo | `{t}%`, aria `Tempo {t} Prozent` |
+| tempo | `{t}%`, aria `Tempo {t} Prozent`; its choice `100%` / `90%` / `80%` / `70%` |
+| sectionList | `Abschnitt wählen`; row `{name}`, below it the first words sung there (`sectionWords`: my roles' part where they sing, else the role singing first, roles never mixed; a word the section starts inside of is left out; at most 6 words, then ` …`; cut with an ellipsis when the row is too narrow), right `{m:ss}–{m:ss} · Takt {a}–{b}`; close aria `Schließen` |
 | mic | aria `Mikrofon aktiv` / `Mikrofon aus` |
-| micDenied | `Mikrofon nicht erlaubt. Du hörst das Lied, aber ohne Bewertung.` |
+| micDenied | `Mikrofon nicht erlaubt: Lied ohne Bewertung.` and an inline button `Nochmal versuchen` that starts the mic again |
 | noPart | `Deine Rolle singt hier nicht. Nur Zuhören.` |
 | rapOnly | `Deine Rolle rappt hier: Text und Rhythmus, ohne Bewertung.` |
 | rapNow | `Rap · ohne Bewertung` |
@@ -54,7 +56,7 @@ Strings:
 ## Header
 
 - `sub` bar range = the bars the staff shows, also partly (`Takt {a}` for one bar; before the first draw: the `barsPerPage` page), key from song, bpm from song times tempo.
-- Mode button cycles all → others → backing → all. Saves to settings.
+- Voicetrack row: label `modeLabel` and three segments (`aria-pressed`, group named by the label), one per mode. A tap sets that mode and saves it to settings. All disabled when my role neither sings nor raps here.
 - `results` button, left of settings: only while paused and the session has a pass. Goes to `#/results/{id}`. Never automatic: singers found the jump after every pause distracting.
 
 ## Staff (canvas, scrolling)
@@ -113,7 +115,7 @@ Paused, the singer looks around the song without moving the playhead (the marker
 Selector row `repeatLabel` with chips `repeatValues`. One kind active at a time; tapping another chip switches, `Aus` clears the repeat range. Not persisted across sessions, but kept while the same session goes on: when the screen is shown again (back from results) chip, name, A and B follow the engine range. Ranges are song seconds; "now" = the heard time.
 
 - Phrase: the phrase holding now, else the next one, else the last. Range = phrase start/end, `phrase` set, no lead-in.
-- Abschnitt: the section holding now, else the next one. Range = section start/end, lead-in. Chip hidden when `song.sections` is missing or empty.
+- Abschnitt: the chip opens `sectionList`, a modal sheet with one row per section (at least 52 px high, so short sections are as easy to hit as long ones). Focus starts on the active section, else the one holding now, else the next one. A row starts its repeat: range = section start/end, lead-in; the sheet closes. Escape, `Schließen` or a tap outside close it unchanged. Chip hidden when `song.sections` is missing or empty.
 - Einsatz: the own span holding now, else the next one. Range = span start/end, lead-in. No span at or after now: chip stays off.
 - A–B: one chip cycles. First tap sets A at now snapped to the nearest bar line, chip reads `abSetB`, status `A m:ss · B noch nicht gesetzt`. Second tap sets B the same way and starts the repeat (no lead-in). B before A: swapped. B on the same bar line as A: B moves to the next bar line. Third tap clears both and ends the repeat. Switching to another kind in between drops A.
 - The range is fixed when the kind is switched on. Playback, passes and phrase changes never update it.
@@ -130,8 +132,8 @@ Selector row `repeatLabel` with chips `repeatValues`. One kind active at a time;
 - `skipPrev`: goes to the start of the latest own span whose start lies more than `LEAD_IN_SEC` before now, else nowhere. Landing = `seekLeadIn(span.start)`. Disabled when no such span or my role set is empty.
 - `skipNext`: goes to the first own span whose lead-in landing lies after now. Landing as above. Disabled when none or my role set is empty.
 - Skip while Einsatz is on and the target is another span: the repeat moves to that span (range, lead-in). Skip with any other repeat: range stays, playback goes to the landing and wraps at the range end as usual.
-- `introSkip`: visible only while now is before the first sung note of any role, and only when `leadInStart(first note start)` is above 0. Press: `seekLeadIn(first note start)`. Hidden otherwise, so the transport holds no button that does nothing.
-- Play row: `phraseStart`, `skipPrev`, play/pause, `skipNext`, `tempo`, mic. `introSkip` sits on the `repeatLabel` line, right.
+- Jump button, one slot: `introSkip` while the playback position lies before the lead-in landing (`leadInStart`) of the first sung note of any role; else `toMine` while it lies before the landing of my first own span. Press: `seekLeadIn` of that start (`toMine` with Einsatz on moves the repeat there, like skip). Hidden otherwise. After the jump the position is on the landing, so the button moves on or goes. The playback position, not the heard time, which still lies the delay before the landing.
+- Play row: `phraseStart`, `skipPrev`, play/pause, `skipNext`, `tempo`, mic. The jump button sits on the `repeatLabel` line, right.
 
 ## Progress bar and sections
 
@@ -142,7 +144,7 @@ Selector row `repeatLabel` with chips `repeatValues`. One kind active at a time;
 
 ## Upright phone
 
-- Portrait, width below 960 px (390x844, 412x915): the whole screen, play row included, fits the visible height (`100dvh`) with or without the hint, no page scroll. The chips stay on one line (32 px, scroll sideways when too narrow), the roll takes the height the other rows leave (at least 96 px). Up to 760 px height (360x740) the staff is 96 px instead of 112 px, so sections plus the hint still fit. Checked in `e2e/smoke.e2e.ts`.
+- Portrait, width below 960 px (390x844, 412x915): the whole screen, play row included, fits the visible height (`100dvh`) with or without the hint, no page scroll. The chips stay on one line (32 px, scroll sideways when too narrow), the roll takes the height the other rows leave (at least 96 px). Up to 760 px height (360x740) the staff is 94 px instead of 112 px, so sections plus the hint still fit. Checked in `e2e/smoke.e2e.ts`.
 
 ## Sideways phone
 
@@ -160,7 +162,7 @@ Selector row `repeatLabel` with chips `repeatValues`. One kind active at a time;
 
 - Progress bar `m:ss` elapsed / total, tap seeks. See Progress bar.
 - `phraseStart`: seek to current phrase start.
-- `tempo`: cycles 100 → 90 → 80 → 70 → 100.
+- `tempo`: opens a small choice of the four tempos just above the button (popover: Escape or a tap outside closes it). A choice sets the tempo and closes it. Browsers without the Popover API (iOS 16) cycle 100 → 90 → 80 → 70 → 100 on the button instead.
 - `pause`: engine.pause, `session.endPass`, stay paused on practice. A pass result goes to `history.recordPass` right away (the day survives closing the app).
 - Play again after pause: `session.startPass`, engine.play.
 - The screen stays awake while playing: the lock is taken after engine.play and released on pause and on leaving the screen.
@@ -183,8 +185,8 @@ Feature: Practice screen
 
   Scenario: mode cycles
     Given mode all
-    When I tap the voicetrack button twice
-    Then the button shows "nur Playback" and engine mode is backing
+    When I tap the voicetrack segment "Playback"
+    Then only the segment "Playback" is active and engine mode is backing
 
   Scenario: note of the last second, no cent text
     Given target D5 and a sung frame 14 cents above
@@ -262,7 +264,7 @@ Feature: Practice screen
 
   Scenario: mic denied
     Given pitch.start returns denied
-    Then the banner "Mikrofon nicht erlaubt. Du hörst das Lied, aber ohne Bewertung." is visible and play works
+    Then the banner "Mikrofon nicht erlaubt: Lied ohne Bewertung." is visible and play works
 
   Scenario: role without notes
     Given roles [esel] selected for song "08"
@@ -279,8 +281,8 @@ Feature: Practice screen
     Given my spoken note sounds at 12.0
     Then at 12.5 the readout shows "–" and "Rap · ohne Bewertung"
 
-  Scenario: tempo cycles
-    When I tap tempo three times
+  Scenario: tempo choice
+    When I open the tempo choice and pick "70%"
     Then the button shows "70%" and engine tempo is 70
 
   Scenario: leaving records history
@@ -298,7 +300,9 @@ Feature: Repeat selector
   Scenario: Abschnitt repeat takes the section holding the playhead
     Given sections "Strophe 1" [8.0,24.0] and "Refrain" [24.0,40.0] and the heard time 30.0
     When I tap the chip "Abschnitt"
-    Then the repeat range is the range [24.0,40.0] with lead-in
+    Then the section list shows "Strophe 1" and "Refrain", focus on "Refrain"
+    When I pick "Refrain" in the section list
+    Then the section list is closed and the repeat range is the range [24.0,40.0] with lead-in
     And the status line reads "Refrain · 0:24–0:40"
 
   Scenario: Einsatz repeat takes my own span, or the next one
@@ -453,6 +457,14 @@ Feature: Intro skip
     Then the button "Intro überspringen" is visible
     When I press it
     Then time() is 8.0
+
+  Scenario: after the intro it jumps to my first entry, then goes
+    Given the first sung note of any role starts at 12.0 and bars every 2 s
+    And a delay of 0.8 s and the heard time 1.0
+    When I press it
+    Then the button "Intro überspringen" is not shown and the jump button reads "Zu meinem Einsatz"
+    When I press it
+    Then time() is 10.0 and no jump button is shown
 
   Scenario: hidden once the first note has started
     Given the first sung note of any role starts at 12.0

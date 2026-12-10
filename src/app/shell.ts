@@ -1,6 +1,7 @@
 import { css, html, LitElement } from 'lit'
 import { buildLabel } from '../build'
 import { type AppContext, type Route, type ShellDeps, setContext } from './context'
+import { announceScreen } from './focus'
 import { settings } from './settings'
 import { sheetStyles } from './sheet'
 import './settings-sheet'
@@ -35,7 +36,7 @@ export class GuApp extends LitElement {
     :host { display: block; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font-body); }
     .hint { margin: 16px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
     .hint p { color: var(--text); margin: 0 0 12px; }
-    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 12px 20px; border-radius: 999px; background: var(--accent); color: var(--ink); font-weight: 700; z-index: 20; text-align: center; }
+    .toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 12px 20px; border-radius: 999px; background: var(--accent); color: var(--ink); font-weight: 700; z-index: 20; text-align: center; }
     .toast small { display: block; font-size: 11px; font-weight: 400; margin-top: 2px; }
   `,
   ]
@@ -117,6 +118,13 @@ export class GuApp extends LitElement {
       if (to !== this.ctx.returnTo) this.ctx.returnTo = null
     }
     this.hash = to
+  }
+
+  async updated(changed: Map<string, unknown>) {
+    if (!changed.get('hash')) return // the first route, or no route change
+    const el = this.renderRoot.querySelector<LitElement>('gu-start, gu-songs, gu-text, gu-run, gu-practice, gu-results')
+    await el?.updateComplete
+    announceScreen(el?.shadowRoot) // practice announces itself once its song is loaded
   }
 
   render() {

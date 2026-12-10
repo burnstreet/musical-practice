@@ -1,4 +1,5 @@
 import { arcTarget, type Note, type RoleId, type Song, splitHyphen, visibleNotes } from '../../core/content'
+import { barAt } from '../repeat'
 import { COLORS, type DrawState, dimOutside, FONT, fit } from './canvas'
 
 /** Colour of a note, syllable or rest: its role's colour when `colours` has one, else mine or other. */
@@ -363,7 +364,7 @@ export function splitPages(barCount: number, max: number, fits: (first: number, 
 
 /** The page holding the bar of song time `t`; 1 ms early counts, as a seek to a bar start can land a hair before it. */
 export function pageAt(pages: [number, number][], bars: number[], t: number): [number, number] {
-  const bar = Math.max(0, bars.filter((b) => b <= t + 0.001).length - 1)
+  const bar = barAt(bars, t) - 1
   return pages.find(([first, count]) => bar < first + count) ?? pages[pages.length - 1]
 }
 
@@ -551,6 +552,13 @@ function scrolled(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[], w:
   }
 }
 
+/** Who sings each note's onset, e.g. "Anna & Mutter" for a part stored once per role: one name per run, not per note. */
+export function singers(notes: readonly Note[], names: Partial<Record<RoleId, string>>) {
+  const at = new Map<number, Set<string>>()
+  for (const n of notes) at.set(n.start, (at.get(n.start) ?? new Set()).add(names[n.role] ?? n.role))
+  return (n: Note) => [...(at.get(n.start) ?? [names[n.role] ?? n.role])].sort().join(' & ')
+}
+
 /**
  * Treble staff, pages of `staffPages` or (`scroll`) one row moving past a fixed playhead, lyric-aware spacing on one row.
  * Returns the bars drawn; no-op without a context (happy-dom).
@@ -658,19 +666,21 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
     ctx.setLineDash([])
   }
 
-  // Role name above each run of same-role notes; one that would overprint the previous is left out. Scrolling: over
-  // the run's first note, none for a run begun out of view, so names do not jump as bars come and go
+  // Names of who sings above each run of notes with the same singers; one that would overprint the previous is left
+  // out. Scrolling: over the run's first note, none for a run begun out of view, so names do not jump as bars come and go
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.font = `700 ${11 * s}px ${FONT}`
   const all = visibleNotes(song.notes, roles)
+  const who = singers(all, names)
   let right = -Infinity
   for (let i = 0; i < notes.length; ) {
     let j = i
-    while (j + 1 < notes.length && notes[j + 1].role === notes[i].role) j++
-    const label = names[notes[i].role] ?? notes[i].role
+    const label = who(notes[i])
+    while (j + 1 < notes.length && who(notes[j + 1]) === label) j++
     const cx = state.scroll ? x(notes[i]) : (x(notes[i]) + x(notes[j])) / 2
-    const goesOn = state.scroll && all[all.indexOf(notes[i]) - 1]?.role === notes[i].role
+    const before = all[all.indexOf(notes[i]) - 1]
+    const goesOn = state.scroll && !!before && who(before) === label
     const half = ctx.measureText(label).width / 2
     if (!goesOn && cx - half > right + 4 * s) {
       ctx.fillStyle = colour(notes[i])

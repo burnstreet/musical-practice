@@ -32,6 +32,7 @@ import {
   pagePoints,
   playheadX,
   restsIn,
+  singers,
   splitPages,
   staffPos,
   staffTimeAt,
@@ -434,6 +435,16 @@ describe('note colour', () => {
     expect(noteColour('lena', true, { lena: '#123456' })).toBe('#123456')
     expect(noteColour('lena', true, { vater: '#123456' })).toBe(COLORS.accent)
     expect(noteColour('lena', false)).toBe(COLORS.other)
+  })
+})
+
+describe('singers', () => {
+  it('names everyone on an onset, so a part stored once per role keeps one name per run', () => {
+    const note = (start: number, role: string) => ({ start, role }) as Note
+    const [a1, m1, a2, solo] = [note(0, 'anna'), note(0, 'mutter'), note(1, 'anna'), note(2, 'anna')]
+    const who = singers([a1, m1, a2, note(1, 'mutter'), solo], { anna: 'Anna', mutter: 'Mutter' })
+    expect([who(a1), who(m1), who(a2)]).toEqual(['Anna & Mutter', 'Anna & Mutter', 'Anna & Mutter'])
+    expect(who(solo)).toBe('Anna')
   })
 })
 

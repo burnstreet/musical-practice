@@ -64,7 +64,7 @@ Password-protected PWA. Unlock once, whole library downloads to device, practise
 - Reference melody = transcribed score aligned to the recording (note list: pitch, start, end, syllable, role, phrase). Audio pitch extraction serves alignment only.
 - Roles: global list from the musical, each flagged `sings`. Song lists its roles. Note carries one role. Singer selects a set.
 - Client: TypeScript, Lit, Vite, Canvas 2D for staff and piano roll, CSS custom properties as design tokens, DM Sans and Fraunces bundled. No .NET. Builder stays Python.
-- Voicetrack modes v1: `all` (Mit Voicetrack), `others` (Voicetrack nur für andere), `backing` (Nur Playback). `auto` deferred.
+- Voicetrack modes v1: `all` (Alle Stimmen), `others` (Nur für andere), `backing` (Nur Playback). `auto` deferred.
 - Two stems per song: voices = full mix, backing = aligned playback or Demucs accompaniment. `others` mode plays backing wherever any selected role has a note. Overlapping other roles go silent too. Documented limitation.
 - Tempo 100/90/80/70 % via media elements with pitch preservation. Phrase loop.
 - No recording of own voice.
