@@ -193,6 +193,7 @@ try {
     'precommit' {
       Lint
       Step npx @('tsc', '--noEmit')
+      Step npx @('tsc', '-p', 'tsconfig.web.json')
       Step npx @('vitest', 'run')
       Step $py @('-m', 'pytest', 'tools/tests', '-q')
       if ($Full) { Step npm @('run', 'e2e') }

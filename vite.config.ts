@@ -11,7 +11,7 @@ const production = parseProduction(productionDir ? JSON.parse(readFileSync(join(
 const publicDir = productionDir && existsSync(join(productionDir, 'public')) ? join(productionDir, 'public') : 'public'
 const version = (() => {
   try {
-    return execSync('git describe --tags --always', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    return execSync('git describe --tags --always --dirty', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   } catch {
     return 'dev'
   }

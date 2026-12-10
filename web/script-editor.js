@@ -2,6 +2,7 @@
 // palette: role colours to start from; roles(): the config roles (or null); songs(): the config songs
 import * as ops from './script-ops.js'
 
+/** @returns {any} */
 const $ = (id) => document.getElementById(id)
 const el = (tag, props) => Object.assign(document.createElement(tag), props)
 

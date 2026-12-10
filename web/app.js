@@ -2,6 +2,7 @@ import { addSection, deleteSection, rebarSection, redetectSections, renameSectio
 import { initScript } from './script-editor.js'
 
 ;(() => {
+  /** @returns {any} */
   const $ = (id) => document.getElementById(id)
   const audio = $('audio'),
     canvas = $('roll'),
@@ -645,8 +646,8 @@ import { initScript } from './script-editor.js'
     $('noteBig').textContent = big
     $('noteInfo').textContent = info
     $('noteMeta').textContent = meta
-    $('phraseBtn').setAttribute('aria-pressed', pressed)
-    $('rapBtn').setAttribute('aria-pressed', rapped)
+    $('phraseBtn').setAttribute('aria-pressed', String(pressed))
+    $('rapBtn').setAttribute('aria-pressed', String(rapped))
     for (const row of $('sectList').querySelectorAll('.row[data-i]'))
       row.classList.toggle('picked', !!pick && pick.kind === 'section' && Number(row.dataset.i) === pick.index)
   }
@@ -921,7 +922,7 @@ import { initScript } from './script-editor.js'
     canvas.addEventListener('pointerup', onUp)
     canvas.addEventListener('pointercancel', onUp)
     window.addEventListener('keydown', (e) => {
-      if (/^(SELECT|INPUT|BUTTON|TEXTAREA)$/.test(e.target.tagName)) return
+      if (/^(SELECT|INPUT|BUTTON|TEXTAREA)$/.test(/** @type {Element} */ (e.target).tagName)) return
       if (e.code === 'Space') {
         e.preventDefault()
         toggle()
@@ -949,7 +950,9 @@ import { initScript } from './script-editor.js'
     $('pagePrev').onclick = () => page && page.prev !== null && seek(page.prev)
     $('pageNext').onclick = () => page && page.next !== null && seek(page.next)
     try {
-      viewMod = await import('./lib/editor-view.js')
+      // variable specifier keeps tsc from resolving the built bundle
+      const lib = './lib/editor-view.js'
+      viewMod = await import(lib)
     } catch (_e) {
       /* not built: refreshView shows the hint */
     }
@@ -965,7 +968,7 @@ import { initScript } from './script-editor.js'
     const list = cfgSongs.map((c) => ({ file: `${c.id}.json`, title: `Lied ${c.number} · ${c.title}` }))
     const sel = $('songSel')
     list.forEach((s, i) => {
-      sel.appendChild(new Option(s.title, i))
+      sel.appendChild(new Option(s.title, String(i)))
     })
     // the Skript entry exists when the production has a script (static web/data/script.json)
     const scriptEd = initScript({ palette: ROLE_PALETTE, roles: () => configRoles, songs: () => cfgSongs })
