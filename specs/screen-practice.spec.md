@@ -29,6 +29,7 @@ Strings:
 | repeatValues | `Aus` / `Phrase` / `Abschnitt` / `Einsatz` / `A–B` (chips, one active) |
 | abSetB | chip text `B setzen` after A is set |
 | repeatStatus | `{name} · {m:ss}–{m:ss}`; A–B with A only: `A {m:ss} · B noch nicht gesetzt` |
+| autoNext | toggle `Nächstes Lied` after the chips, `aria-pressed`; independent of the repeat kind |
 | skipPrev | aria `Zum vorigen Einsatz` |
 | skipNext | aria `Zum nächsten Einsatz` |
 | introSkip | `Intro überspringen` |
@@ -167,6 +168,7 @@ Selector row `repeatLabel` with chips `repeatValues`. One kind active at a time;
 - Play again after pause: `session.startPass`, engine.play.
 - The screen stays awake while playing: the lock is taken after engine.play and released on pause and on leaving the screen.
 - The transport follows the engine: its `pause` event (settings calibration, song end) runs the same pause as the button.
+- `autoNext` (`settings.autoNext`, default off, kept): when a song runs out (no repeat range, so the engine ends) the pass is recorded as on pause, the session is left like on back, and the route moves to the next song in library order that is ready, which starts playing from 0 by itself (`ctx.autoplay`, taken by the next `enter`). With `settings.skipSilent` (default on; checkbox `Lieder überspringen, in denen ich nicht singe` in the settings sheet) songs whose `roles` hold none of my roles are passed over. No next song: pause as without the toggle. Tempo and voicetrack mode carry over.
 - Session glue: engine `enter` → `session.enter`, pitch `frame` → `session.frame`.
 - Redraw: a pitch frame only joins the buffer. While playing, the engine tick redraws every animation frame; while paused, frames schedule at most one redraw per animation frame (`requestFrame`, injectable). The newest frame is drawn on the next animation frame; only the readout's mean spans the last 1 s. Paused frames feed only the readout: no take, no octave vote.
   `[@test] ../tests/steps/screen-practice.steps.ts`
@@ -357,6 +359,42 @@ Feature: Repeat selector
     Then the chip reads "B setzen" and the status line reads "A 0:06 · B noch nicht gesetzt"
     When I set B at 14.0
     Then the range is [6.0,14.0]
+
+Feature: Next song
+  Scenario: off by default
+    Given the songs "08" [clara], "09" [clara] are ready
+    And a pass is running
+    When the song ends
+    Then the route stays "#/practice/08"
+
+  Scenario: the song end goes on to the next song
+    Given the songs "08" [clara], "09" [clara] are ready
+    And the "Nächstes Lied" toggle is on and a pass is running
+    When the song ends
+    Then the route is "#/practice/09"
+    And engine.unload ran
+    When the shell shows song "09"
+    Then playback started again
+
+  Scenario: songs without my role are skipped
+    Given the songs "08" [clara], "09" [tom], "10" [clara] are ready
+    And the "Nächstes Lied" toggle is on and a pass is running
+    When the song ends
+    Then the route is "#/practice/10"
+
+  Scenario: skipping can be switched off
+    Given the songs "08" [clara], "09" [tom], "10" [clara] are ready
+    And the option to skip songs without my role is off
+    And the "Nächstes Lied" toggle is on and a pass is running
+    When the song ends
+    Then the route is "#/practice/09"
+
+  Scenario: the last song just stops
+    Given the songs "07" [clara], "08" [clara] are ready
+    And the "Nächstes Lied" toggle is on and a pass is running
+    When the song ends
+    Then the route stays "#/practice/08"
+    And the transport shows "Abspielen"
 
 Feature: Dimming and sections
   Scenario: everything outside the range is dimmed
