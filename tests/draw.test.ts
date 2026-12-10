@@ -291,15 +291,27 @@ describe('scrolling row layout', () => {
     expect(q).toBeCloseTo(e * 2 ** 0.6)
     expect(e).toBeCloseTo(s * 2 ** 0.6)
   })
-  it('keeps the spacing over the bar line', () => {
+  it('gives the last note its full room before the bar line, the next lead after it', () => {
     const r = layoutStrip(
       [0, 1],
       [0, 1, 2, 3].flatMap((b) => [on(0, b), on(1, b)]).sort((a, b) => a.bar - b.bar || a.beat - b.beat),
       opts,
     )
-    for (const g of gaps(r.xs)) expect(g).toBeCloseTo(gaps(r.xs)[0])
-    expect(r.barX[1]).toBeGreaterThan(r.xs[3] + opts.tail - 1e-6)
-    expect(r.barX[1]).toBeLessThan(r.xs[4] - opts.pad + 1e-6)
+    const g = gaps(r.xs)
+    for (const i of [0, 1, 2, 4, 5, 6]) expect(g[i]).toBeCloseTo(g[0])
+    expect(r.barX[1] - r.xs[3]).toBeCloseTo(g[0])
+    expect(r.xs[4] - r.barX[1]).toBeCloseTo(opts.pad)
+  })
+  it('keeps an eighth at the bar end off the bar line', () => {
+    // quarter, quarter rest, eighth rest, eighth
+    const r = layoutStrip([0, 1], [on(0, 2), on(0, 3, 0), on(0, 3.5), on(1, 0)], opts)
+    expect(r.barX[1] - r.xs[2]).toBeCloseTo(0.5 ** 0.6 * opts.width)
+  })
+  it('keeps wide syllables apart over the bar line', () => {
+    const r = layoutStrip([0, 1], [on(0, 3.5, 80), on(1, 0, 80)], opts)
+    expect(r.xs[1] - r.xs[0]).toBeGreaterThanOrEqual(80 + opts.sep - 1e-6)
+    expect(r.barX[1] - r.xs[0]).toBeGreaterThanOrEqual(opts.tail - 1e-6)
+    expect(r.xs[1] - r.barX[1]).toBeGreaterThanOrEqual(opts.pad - 1e-6)
   })
   it('slows down on longer notes: a half gets more room than a quarter, less than twice', () => {
     const r = layoutStrip([0, 1], [on(0, 0), on(0, 1), on(0, 3), on(1, 0)], opts)
@@ -640,7 +652,7 @@ describe('scrolling staff', () => {
     expect(b.barLines[0]).toBeLessThan(a.barLines[0])
   })
   it('shows the next bar before the playhead gets there', () => {
-    expect(frame(3).shown).toEqual([0, 3])
+    expect(frame(3).shown).toEqual([0, 2]) // playhead in bar 0, bar 1 in view
   })
   it('clef scrolls away with the row', () => {
     expect(frame(6).clef).toBeLessThan(frame(0).clef)

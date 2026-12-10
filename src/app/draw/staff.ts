@@ -343,16 +343,14 @@ export function layoutStrip(bars: number[], onsets: PageOnset[], o: PageOptions)
       return
     }
     const beats = onsets.filter((p) => p.bar === b).map((p) => p.beat)
-    // the room after the last onset runs over the bar line up to the next bar's first onset
-    const lead = mins[i + 1]?.[0] ?? 0
+    // the last onset's room ends at the bar line; the next bar's lead is its own m[0]
     let at = x + m[0]
     beats.forEach((beat, j) => {
       xs.push(at)
-      const need = m[j + 1] + (j === beats.length - 1 ? lead : 0)
-      at += Math.max(need, Math.max((beats[j + 1] ?? o.barQ) - beat, 0) ** SPACING * o.width)
+      at += Math.max(m[j + 1], Math.max((beats[j + 1] ?? o.barQ) - beat, 0) ** SPACING * o.width)
     })
-    barW.push(at - lead - x)
-    x = at - lead
+    barW.push(at - x)
+    x = at
   })
   return { barX, barW, xs, scale: 1, fits: true }
 }
