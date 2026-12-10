@@ -495,8 +495,10 @@ export function staffPages(ctx: CanvasRenderingContext2D, song: Song, roles: Rol
 /** The whole song as one row, per song, canvas height, roles and font state; laying it out each frame would be too slow. */
 type Strip = { content: ReturnType<typeof pageContent>; L: ReturnType<typeof measurePage>; points: [number, number][] }
 const stripCache = new WeakMap<Song, Map<string, Strip>>()
-/** Where the scrolling staff's playhead stands: this share into the room right of clef and key. */
+/** Where the scrolling staff's playhead stands: this share along the staff lines (4 … w - 4). */
 const SCROLL_AT = 0.25
+/** Playhead spot; never left of the row's start, so clef and key are whole before the song starts. */
+const spotX = ({ L }: Strip, w: number) => Math.max(L.startX, 4 + SCROLL_AT * (w - 8))
 
 /** The cached row of `song` for this canvas height, roles and font state. */
 function strip(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[], w: number, h: number): Strip {
@@ -512,7 +514,7 @@ function strip(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[], w: nu
 }
 
 /** How far the row is shifted left so song time `view` stands at `SCROLL_AT`. */
-const stripOffset = ({ L, points }: Strip, w: number, view: number) => playheadX(points, view) - L.startX - SCROLL_AT * (w - 4 - L.startX)
+const stripOffset = (s: Strip, w: number, view: number) => playheadX(s.points, view) - spotX(s, w)
 
 /** Song time of x between (time, x) points sorted by time: the inverse of `playheadX`, clamped to the ends. */
 export function timeAtX(points: [number, number][], x: number): number {
@@ -533,8 +535,7 @@ export function staffTimeAt(ctx: CanvasRenderingContext2D, song: Song, roles: Ro
 /** Canvas x of the scrolling staff's playhead spot. */
 export function staffSpot(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[]): number {
   const { clientWidth: w, clientHeight: h } = ctx.canvas
-  const { L } = strip(ctx, song, roles, w, h)
-  return L.startX + SCROLL_AT * (w - 4 - L.startX)
+  return spotX(strip(ctx, song, roles, w, h), w)
 }
 
 /** The bars of the scrolling row in view at `view` as a page: the row shifted so `view` stands at `SCROLL_AT`. */
@@ -542,11 +543,12 @@ function scrolled(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[], w:
   const s = strip(ctx, song, roles, w, h)
   const { content: c, L } = s
   const off = stripOffset(s, w, view)
-  const bars = c.bars.filter((_, i) => L.barX[i] + L.barW[i] - off > 0 && L.startX + L.barX[i] - off < w)
+  const bars = c.bars.filter((_, i) => L.startX + L.barX[i] + L.barW[i] - off > 0 && L.startX + L.barX[i] - off < w)
   const [first, end] = [bars[0], bars[0] + bars.length]
   const k0 = c.onsets.findIndex((o) => o.bar >= first)
   const k1 = k0 + c.onsets.filter((o) => o.bar >= first && o.bar < end).length
   return {
+    off,
     content: { bars, notes: c.notes.filter((n) => n.bar >= first && n.bar < end), onsets: c.onsets.slice(k0, k1), lyric: c.lyric.slice(k0, k1) },
     L: { ...L, barX: L.barX.slice(first, end).map((x) => x - off), barW: L.barW.slice(first, end), xs: L.xs.slice(k0, k1).map((x) => x - off) },
   }
@@ -573,7 +575,8 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   const { w, h } = fit(ctx)
   let content: ReturnType<typeof pageContent>
   let L: ReturnType<typeof measurePage>
-  if (state.scroll) ({ content, L } = scrolled(ctx, song, roles, w, h, state.view ?? t))
+  let off = 0 // scrolling: clef and key ride the row's start and leave with it
+  if (state.scroll) ({ content, L, off } = scrolled(ctx, song, roles, w, h, state.view ?? t))
   else {
     const [first, per] = pageAt(staffPages(ctx, song, roles, w, h, state.bars), song.bars, t)
     content = pageContent(song, roles, first, per)
@@ -594,7 +597,7 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   ctx.lineWidth = 1
   ctx.beginPath()
   for (let i = 0; i < 5; i++) {
-    ctx.moveTo(4, y(i * 2))
+    ctx.moveTo(Math.max(4, 4 - off), y(i * 2)) // before the song start the lines begin at the clef
     ctx.lineTo(w - 4, y(i * 2))
   }
   ctx.stroke()
@@ -602,24 +605,17 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
   ctx.font = `${48 * s}px ${MUSIC}`
-  ctx.fillText('\u{1D11E}', 6 * s, y(0))
+  ctx.fillText('\u{1D11E}', 6 * s - off, y(0))
   if (shift) {
     ctx.font = `700 ${11 * s}px ${FONT}` // the "8" under the clef: written an octave above the sound
     ctx.textAlign = 'center'
-    ctx.fillText('8', 15 * s, y(-2.5))
+    ctx.fillText('8', 15 * s - off, y(-2.5))
     ctx.textAlign = 'left'
   }
   ctx.font = `${16 * s}px ${MUSIC}`
   ctx.textBaseline = 'middle'
   const sig = fifths > 0 ? SHARP_STEPS : FLAT_STEPS
-  for (let i = 0; i < Math.min(7, Math.abs(fifths)); i++) ctx.fillText(GLYPH[fifths > 0 ? '#' : 'b'], 40 * s + i * 8 * s, y(sig[i]))
-  if (state.scroll) {
-    // the row slides away under clef and key
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(startX, 0, w - startX, h)
-    ctx.clip()
-  }
+  for (let i = 0; i < Math.min(7, Math.abs(fifths)); i++) ctx.fillText(GLYPH[fifths > 0 ? '#' : 'b'], 40 * s + i * 8 * s - off, y(sig[i]))
 
   // Bar lines at every bar start after the first and at the page end, bar numbers over each bar's start
   ctx.strokeStyle = COLORS.text
@@ -879,6 +875,5 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
       ctx.stroke()
     }
   }
-  if (state.scroll) ctx.restore()
   return shown
 }

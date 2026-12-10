@@ -621,6 +621,7 @@ describe('scrolling staff', () => {
       playhead: at('moveTo', 22 * s),
       heads: calls.filter(([k]) => k === 'ellipse').map(([, a]) => a[0] as number),
       barLines: at('moveTo', 30 * s).filter((x) => x > 4), // the top staff line starts at 4
+      clef: calls.find(([c, a]) => c === 'fillText' && a[0] === '\u{1D11E}')![1][1] as number,
     }
   }
   it('keeps the playhead still and moves notes and bar lines past it', () => {
@@ -630,7 +631,11 @@ describe('scrolling staff', () => {
     expect(b.barLines[0]).toBeLessThan(a.barLines[0])
   })
   it('shows the next bar before the playhead gets there', () => {
-    expect(frame(3).shown).toEqual([0, 2])
+    expect(frame(3).shown).toEqual([0, 3])
+  })
+  it('clef scrolls away with the row', () => {
+    expect(frame(6).clef).toBeLessThan(frame(0).clef)
+    expect(frame(-1).clef).toBeGreaterThan(0) // whole before the song starts
   })
   it('browsing: the view time stands at the playhead spot, staffTimeAt maps back, the playhead goes out of view', () => {
     const at = (t: number, view: number) => {
