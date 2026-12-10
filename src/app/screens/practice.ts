@@ -254,6 +254,8 @@ export class GuPractice extends LitElement {
   private coasting = false
   /** The section of the Abschnitt repeat. */
   private section: Section | null = null
+  /** Where play or the last seek started; heard() holds here during the delay, unless a repeat wrapped back before it. */
+  private from = 0
   /** The role set has notes to score in this song; otherwise listen only or rap (`rapsHere`); hints in specs/screen-practice.spec.md. */
   singsHere = false
   /** The role set only raps here: spoken notes, shown and muted like singing, never scored (rap hint). */
@@ -389,6 +391,7 @@ export class GuPractice extends LitElement {
     this.toMarker()
     this.frames = [] // the dot and the readout start afresh
     this.takes.cut()
+    this.from = this.t
     await engine.play()
     this.playing = true
     if (this.isConnected) wake.set(true) // left the screen during engine.play: nobody would release it
@@ -460,7 +463,7 @@ export class GuPractice extends LitElement {
   private seek(sec: number) {
     this.toMarker()
     getContext().engine.seek(sec)
-    this.t = sec
+    this.t = this.from = sec
   }
 
   /** Staff and roll follow the heard time again; a coast stops. */
@@ -556,9 +559,14 @@ export class GuPractice extends LitElement {
     this.seek(Math.max(0, near !== null && Math.abs(near - time) <= SNAP_SEC ? near : time))
   }
 
-  /** Song time the singer hears now: the playback position minus the delay (drawing and readout use it; transport and seek keep `t`). */
+  /**
+   * Song time the singer hears now (drawing and readout use it; transport and seek keep `t`). Playing: the playback
+   * position minus the delay; within the delay after `from` it stays there, as nothing is heard yet. Paused: the position.
+   */
   private heard() {
-    return this.t - getContext().pitch.delay()
+    if (!this.playing) return this.t
+    const late = this.t - getContext().pitch.delay()
+    return this.t < this.from ? late : Math.max(late, this.from)
   }
 
   /** Phrase the playhead is in, or the last one started before it. */
@@ -607,7 +615,7 @@ export class GuPractice extends LitElement {
     const { engine } = getContext()
     this.toMarker()
     engine.seekLeadIn(start)
-    this.t = engine.time()
+    this.t = this.from = engine.time()
   }
 
   /** What staff, roll and progress bar draw for the active repeat: its range (A without B: A to the song end) and flags. */

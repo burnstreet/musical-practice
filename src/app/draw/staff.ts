@@ -113,15 +113,26 @@ const EPS = 1e-6
 
 /**
  * Beam groups: per role, runs of eighths and shorter back to back (each starts where the previous written value ends)
- * in the same bar and beat (quarter). A run of one note keeps its flags and is left out.
+ * in the same bar and beat (quarter). A run of one note keeps its flags and is left out. Roles with the same rhythm
+ * share one group: each entry is a column of the notes sounding together, one beam over all.
  */
-export function beamGroups(notes: Note[]): Note[][] {
-  const groups: Note[][] = []
+export function beamGroups(notes: Note[]): Note[][][] {
+  const groups = new Map<string, Note[][]>()
   const short = (n: Note) => noteValue(n.dur).base <= 0.5
   for (const role of new Set(notes.map((n) => n.role))) {
     let run: Note[] = []
     const close = () => {
-      if (run.length > 1) groups.push(run)
+      if (run.length > 1) {
+        const key = run.map((n) => `${n.bar}:${n.beat}:${written(n)}`).join('|')
+        if (!groups.has(key))
+          groups.set(
+            key,
+            run.map(() => []),
+          )
+        run.forEach((n, i) => {
+          groups.get(key)![i].push(n)
+        })
+      }
       run = []
     }
     for (const n of notes.filter((n) => n.role === role).sort((a, b) => a.bar - b.bar || a.beat - b.beat)) {
@@ -133,7 +144,7 @@ export function beamGroups(notes: Note[]): Note[][] {
     }
     close()
   }
-  return groups
+  return [...groups.values()]
 }
 
 /**
@@ -210,7 +221,7 @@ export function layoutBar(onsets: number[], barQ: number, width: number, mins: n
   return xs
 }
 
-/** One distinct onset of a page: its bar, beat, syllable width at the normal font (0 = none), accidental in front, room for a hyphen after the syllable. */
+/** One distinct onset of a page: its bar, beat, syllable width at the normal font (0 = none), accidental in front, width of a hyphen after the syllable (0 = none). */
 export interface PageOnset {
   bar: number
   beat: number
@@ -285,7 +296,7 @@ export function layoutPage(bars: number[], onsets: PageOnset[], o: PageOptions):
       bars,
       onsets,
       onsets.map((p) => p.label * scale),
-      onsets.map((p) => (p.hyphen ?? 0) * scale),
+      onsets.map((p) => (p.hyphen ? p.hyphen + o.sep : 0) * scale),
       o,
     )
     const need = mins.map((m) => (m.length ? sum(m) : o.empty))
@@ -310,19 +321,17 @@ export function layoutPage(bars: number[], onsets: PageOnset[], o: PageOptions):
 }
 
 /**
- * The scrolling staff's endless row, lyric font at full size. Room ∝ time up to a quarter, so the row moves at one
- * speed through sixteenths, eighths and quarters, over bar lines too; longer values get less (^SPACING), the row slows
- * there. Per bar, px per quarter = the least that keeps every minimum distance, at least `o.width`.
+ * The scrolling staff's endless row, lyric font at full size. Each onset gets `o.width` px per quarter of time ^ SPACING,
+ * or its minimum distance when that is more.
  */
 export function layoutStrip(bars: number[], onsets: PageOnset[], o: PageOptions): PageLayout {
   const mins = pageMins(
     bars,
     onsets,
     onsets.map((p) => p.label),
-    onsets.map((p) => p.hyphen ?? 0),
+    onsets.map((p) => Math.max(0, (p.hyphen ?? 0) - o.sep)), // a hyphen fits between its syllables, no space around it
     o,
   )
-  const weight = (d: number) => (d <= 1 ? d : d ** SPACING)
   const [barX, barW, xs]: number[][] = [[], [], []]
   let x = 0
   bars.forEach((b, i) => {
@@ -334,18 +343,14 @@ export function layoutStrip(bars: number[], onsets: PageOnset[], o: PageOptions)
       return
     }
     const beats = onsets.filter((p) => p.bar === b).map((p) => p.beat)
-    const w = beats.map((beat, j) => weight(Math.max((beats[j + 1] ?? o.barQ) - beat, 1e-3)))
-    // the room after the last onset runs over the bar line up to the next bar's first onset
-    const lead = mins[i + 1]?.[0] ?? 0
-    const need = beats.map((_, j) => m[j + 1] + (j === beats.length - 1 ? lead : 0))
-    const scale = Math.max(o.width, ...need.map((n, j) => n / w[j]))
+    // the last onset's room ends at the bar line; the next bar's lead is its own m[0]
     let at = x + m[0]
-    for (const wj of w) {
+    beats.forEach((beat, j) => {
       xs.push(at)
-      at += wj * scale
-    }
-    barW.push(at - lead - x)
-    x = at - lead
+      at += Math.max(m[j + 1], Math.max((beats[j + 1] ?? o.barQ) - beat, 0) ** SPACING * o.width)
+    })
+    barW.push(at - x)
+    x = at
   })
   return { barX, barW, xs, scale: 1, fits: true }
 }
@@ -435,7 +440,7 @@ export function measurePage(ctx: CanvasRenderingContext2D, song: Song, content: 
       beat,
       label: text ? ctx.measureText(text).width : 0,
       acc: here.some((n) => notePos(n, song, fifths).acc !== ''),
-      hyphen: hyphen ? ctx.measureText('-').width + 4 * s : 0,
+      hyphen: hyphen ? ctx.measureText('-').width : 0,
     }
   })
   const o = {
@@ -495,8 +500,10 @@ export function staffPages(ctx: CanvasRenderingContext2D, song: Song, roles: Rol
 /** The whole song as one row, per song, canvas height, roles and font state; laying it out each frame would be too slow. */
 type Strip = { content: ReturnType<typeof pageContent>; L: ReturnType<typeof measurePage>; points: [number, number][] }
 const stripCache = new WeakMap<Song, Map<string, Strip>>()
-/** Where the scrolling staff's playhead stands: this share into the room right of clef and key. */
+/** Where the scrolling staff's playhead stands: this share along the staff lines (4 … w - 4). */
 const SCROLL_AT = 0.25
+/** Playhead spot; never left of the row's start, so clef and key are whole before the song starts. */
+const spotX = ({ L }: Strip, w: number) => Math.max(L.startX, 4 + SCROLL_AT * (w - 8))
 
 /** The cached row of `song` for this canvas height, roles and font state. */
 function strip(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[], w: number, h: number): Strip {
@@ -512,7 +519,7 @@ function strip(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[], w: nu
 }
 
 /** How far the row is shifted left so song time `view` stands at `SCROLL_AT`. */
-const stripOffset = ({ L, points }: Strip, w: number, view: number) => playheadX(points, view) - L.startX - SCROLL_AT * (w - 4 - L.startX)
+const stripOffset = (s: Strip, w: number, view: number) => playheadX(s.points, view) - spotX(s, w)
 
 /** Song time of x between (time, x) points sorted by time: the inverse of `playheadX`, clamped to the ends. */
 export function timeAtX(points: [number, number][], x: number): number {
@@ -533,8 +540,7 @@ export function staffTimeAt(ctx: CanvasRenderingContext2D, song: Song, roles: Ro
 /** Canvas x of the scrolling staff's playhead spot. */
 export function staffSpot(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[]): number {
   const { clientWidth: w, clientHeight: h } = ctx.canvas
-  const { L } = strip(ctx, song, roles, w, h)
-  return L.startX + SCROLL_AT * (w - 4 - L.startX)
+  return spotX(strip(ctx, song, roles, w, h), w)
 }
 
 /** The bars of the scrolling row in view at `view` as a page: the row shifted so `view` stands at `SCROLL_AT`. */
@@ -542,11 +548,12 @@ function scrolled(ctx: CanvasRenderingContext2D, song: Song, roles: RoleId[], w:
   const s = strip(ctx, song, roles, w, h)
   const { content: c, L } = s
   const off = stripOffset(s, w, view)
-  const bars = c.bars.filter((_, i) => L.barX[i] + L.barW[i] - off > 0 && L.startX + L.barX[i] - off < w)
+  const bars = c.bars.filter((_, i) => L.startX + L.barX[i] + L.barW[i] - off > 0 && L.startX + L.barX[i] - off < w)
   const [first, end] = [bars[0], bars[0] + bars.length]
   const k0 = c.onsets.findIndex((o) => o.bar >= first)
   const k1 = k0 + c.onsets.filter((o) => o.bar >= first && o.bar < end).length
   return {
+    off,
     content: { bars, notes: c.notes.filter((n) => n.bar >= first && n.bar < end), onsets: c.onsets.slice(k0, k1), lyric: c.lyric.slice(k0, k1) },
     L: { ...L, barX: L.barX.slice(first, end).map((x) => x - off), barW: L.barW.slice(first, end), xs: L.xs.slice(k0, k1).map((x) => x - off) },
   }
@@ -573,7 +580,8 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   const { w, h } = fit(ctx)
   let content: ReturnType<typeof pageContent>
   let L: ReturnType<typeof measurePage>
-  if (state.scroll) ({ content, L } = scrolled(ctx, song, roles, w, h, state.view ?? t))
+  let off = 0 // scrolling: clef and key ride the row's start and leave with it
+  if (state.scroll) ({ content, L, off } = scrolled(ctx, song, roles, w, h, state.view ?? t))
   else {
     const [first, per] = pageAt(staffPages(ctx, song, roles, w, h, state.bars), song.bars, t)
     content = pageContent(song, roles, first, per)
@@ -594,7 +602,7 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   ctx.lineWidth = 1
   ctx.beginPath()
   for (let i = 0; i < 5; i++) {
-    ctx.moveTo(4, y(i * 2))
+    ctx.moveTo(Math.max(4, 4 - off), y(i * 2)) // before the song start the lines begin at the clef
     ctx.lineTo(w - 4, y(i * 2))
   }
   ctx.stroke()
@@ -602,24 +610,17 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
   ctx.font = `${48 * s}px ${MUSIC}`
-  ctx.fillText('\u{1D11E}', 6 * s, y(0))
+  ctx.fillText('\u{1D11E}', 6 * s - off, y(0))
   if (shift) {
     ctx.font = `700 ${11 * s}px ${FONT}` // the "8" under the clef: written an octave above the sound
     ctx.textAlign = 'center'
-    ctx.fillText('8', 15 * s, y(-2.5))
+    ctx.fillText('8', 15 * s - off, y(-5)) // below the clef's tail
     ctx.textAlign = 'left'
   }
   ctx.font = `${16 * s}px ${MUSIC}`
   ctx.textBaseline = 'middle'
   const sig = fifths > 0 ? SHARP_STEPS : FLAT_STEPS
-  for (let i = 0; i < Math.min(7, Math.abs(fifths)); i++) ctx.fillText(GLYPH[fifths > 0 ? '#' : 'b'], 40 * s + i * 8 * s, y(sig[i]))
-  if (state.scroll) {
-    // the row slides away under clef and key
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(startX, 0, w - startX, h)
-    ctx.clip()
-  }
+  for (let i = 0; i < Math.min(7, Math.abs(fifths)); i++) ctx.fillText(GLYPH[fifths > 0 ? '#' : 'b'], 40 * s + i * 8 * s - off, y(sig[i]))
 
   // Bar lines at every bar start after the first and at the page end, bar numbers over each bar's start
   ctx.strokeStyle = COLORS.text
@@ -693,18 +694,22 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   // Beam groups: all stems one way (the head farthest from the middle line decides), each ending on the beam
   const stemX = (n: Note, up: boolean) => x(n) + (up ? 5 : -5) * s
   const groups = beamGroups(notes)
-  const beamed = new Map<Note, { up: boolean; tip: number }>()
+  // stem: from where the column's one stem starts, on the note drawing it (mine first); null for the other heads
+  const beamed = new Map<Note, { up: boolean; tip: number; stem: number | null }>()
   for (const g of groups) {
-    const steps = g.map((n) => notePos(n, song, fifths).step)
-    const up = steps.reduce((a, v) => (Math.abs(v - 4) > Math.abs(a - 4) ? v : a)) < 4
+    const steps = g.map((col) => col.map((n) => notePos(n, song, fifths).step))
+    const up = steps.flat().reduce((a, v) => (Math.abs(v - 4) > Math.abs(a - 4) ? v : a)) < 4
+    // the beam's distance counts from the head nearest it
     const tips = beamTips(
-      g.map((n, i) => [stemX(n, up), y(steps[i])]),
+      g.map((col, i) => [stemX(col[0], up), y(up ? Math.max(...steps[i]) : Math.min(...steps[i]))]),
       up,
       28 * s,
       24 * s,
     )
-    g.forEach((n, i) => {
-      beamed.set(n, { up, tip: tips[i] })
+    g.forEach((col, i) => {
+      const owner = col.find(mine) ?? col[0]
+      const far = y(up ? Math.min(...steps[i]) : Math.max(...steps[i]))
+      for (const n of col) beamed.set(n, { up, tip: tips[i], stem: n === owner ? far : null })
     })
   }
 
@@ -729,8 +734,8 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
       ctx.moveTo(nx - rx - 3.5 * s, y(st)) // and above
       ctx.lineTo(nx + rx + 3.5 * s, y(st))
     }
-    if (base < 4) {
-      ctx.moveTo(sx, ny)
+    if (base < 4 && beam?.stem !== null) {
+      ctx.moveTo(sx, beam?.stem ?? ny)
       ctx.lineTo(sx, tip)
     }
     ctx.stroke()
@@ -773,7 +778,8 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   }
 
   // Beams from tip towards the heads: one over the group, a second between neighbouring sixteenths, a stub for a lone one
-  for (const g of groups) {
+  for (const cols of groups) {
+    const g = cols.map((col) => col[0])
     const { up } = beamed.get(g[0])!
     const [a, b] = [g[0], g.at(-1)!]
     const [xa, xb, ya, yb] = [stemX(a, up), stemX(b, up), beamed.get(a)!.tip, beamed.get(b)!.tip]
@@ -787,7 +793,7 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
       ctx.lineTo(x0, at(x0) + dir * 4 * s)
       ctx.fill()
     }
-    ctx.fillStyle = colour(a)
+    ctx.fillStyle = colour(cols[0].find(mine) ?? a)
     beam(xa - 0.75, xb + 0.75, 0) // over the stems' line width
     const sixteenth = g.map((n) => noteValue(n.dur).base === 0.25)
     g.forEach((n, i) => {
@@ -843,7 +849,8 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   ctx.globalAlpha = 1
 
   // Syllables: one per onset, all of them, on one row; a word that goes on gets a hyphen centred in the gap to its
-  // next syllable on the page, or just after it when that one is on a later page
+  // next syllable on the page when it fits there (syllables close together read as one word), or just after it when
+  // that one is on a later page
   const font = (n: Note) => `${n === current && mine(n) ? 700 : 400} ${12 * s * L.scale}px ${FONT}`
   const words = lyric.map((n) => splitHyphen(n?.syllable ?? ''))
   const half = lyric.map((n, k) => {
@@ -862,7 +869,11 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
     ctx.font = `400 ${12 * s * L.scale}px ${FONT}`
     const from = cx + half[k]
     const dash = ctx.measureText('-').width
-    ctx.fillText('-', next < 0 ? from + 2 * s + dash / 2 : (from + startX + L.xs[next] - half[next]) / 2, 100 * s)
+    if (next < 0) ctx.fillText('-', from + 2 * s + dash / 2, 100 * s)
+    else {
+      const to = startX + L.xs[next] - half[next]
+      if (to - from >= dash - 0.5) ctx.fillText('-', (from + to) / 2, 100 * s) // a room of exactly the dash may round below it
+    }
   })
 
   // Repeat: the page outside the range dimmed, a line at the range start when it is on this page
@@ -879,6 +890,5 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
       ctx.stroke()
     }
   }
-  if (state.scroll) ctx.restore()
   return shown
 }

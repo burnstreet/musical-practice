@@ -271,10 +271,10 @@ describe('lyric-aware page layout', () => {
   })
 
   it('leaves room for the hyphen after a syllable whose word goes on', () => {
-    // sixteenths take their minimum: 30 + 4 without a hyphen, 10 more with one
-    const onsets = [{ ...on(0, 0, 30), hyphen: 10 }, on(0, 0.25, 30), on(0, 0.5, 30)]
+    // sixteenths take their minimum: 30 + 4 without a hyphen, a 6 px hyphen and 4 more space with one
+    const onsets = [{ ...on(0, 0, 30), hyphen: 6 }, on(0, 0.25, 30), on(0, 0.5, 30)]
     const r = layoutPage([0], onsets, { ...opts, width: 150 })
-    expect(r.xs[1] - r.xs[0]).toBeCloseTo(30 + opts.sep + 10)
+    expect(r.xs[1] - r.xs[0]).toBeCloseTo(30 + opts.sep + 6 + opts.sep)
     expect(r.xs[2] - r.xs[1]).toBeCloseTo(30 + opts.sep)
   })
 })
@@ -285,21 +285,33 @@ describe('scrolling row layout', () => {
   const on = (bar: number, beat: number, label = 10): PageOnset => ({ bar, beat, label, acc: false })
   const gaps = (xs: number[]) => xs.slice(1).map((x, i) => x - xs[i])
 
-  it('gives sixteenths, eighths and quarters the same room per beat, so the row moves at one speed', () => {
-    const r = layoutStrip([0], [on(0, 0), on(0, 1), on(0, 1.5), on(0, 1.75), on(0, 2)], opts)
+  it('gives a quarter more room than an eighth, less than twice (time ^ 0.6)', () => {
+    const r = layoutStrip([0], [on(0, 0), on(0, 1), on(0, 1.5), on(0, 1.75), on(0, 2)], { ...opts, width: 200 })
     const [q, e, s] = gaps(r.xs)
-    expect(q).toBeCloseTo(2 * e)
-    expect(e).toBeCloseTo(2 * s)
+    expect(q).toBeCloseTo(e * 2 ** 0.6)
+    expect(e).toBeCloseTo(s * 2 ** 0.6)
   })
-  it('keeps that speed over the bar line', () => {
+  it('gives the last note its full room before the bar line, the next lead after it', () => {
     const r = layoutStrip(
       [0, 1],
       [0, 1, 2, 3].flatMap((b) => [on(0, b), on(1, b)]).sort((a, b) => a.bar - b.bar || a.beat - b.beat),
       opts,
     )
-    for (const g of gaps(r.xs)) expect(g).toBeCloseTo(gaps(r.xs)[0])
-    expect(r.barX[1]).toBeGreaterThan(r.xs[3] + opts.tail - 1e-6)
-    expect(r.barX[1]).toBeLessThan(r.xs[4] - opts.pad + 1e-6)
+    const g = gaps(r.xs)
+    for (const i of [0, 1, 2, 4, 5, 6]) expect(g[i]).toBeCloseTo(g[0])
+    expect(r.barX[1] - r.xs[3]).toBeCloseTo(g[0])
+    expect(r.xs[4] - r.barX[1]).toBeCloseTo(opts.pad)
+  })
+  it('keeps an eighth at the bar end off the bar line', () => {
+    // quarter, quarter rest, eighth rest, eighth
+    const r = layoutStrip([0, 1], [on(0, 2), on(0, 3, 0), on(0, 3.5), on(1, 0)], opts)
+    expect(r.barX[1] - r.xs[2]).toBeCloseTo(0.5 ** 0.6 * opts.width)
+  })
+  it('keeps wide syllables apart over the bar line', () => {
+    const r = layoutStrip([0, 1], [on(0, 3.5, 80), on(1, 0, 80)], opts)
+    expect(r.xs[1] - r.xs[0]).toBeGreaterThanOrEqual(80 + opts.sep - 1e-6)
+    expect(r.barX[1] - r.xs[0]).toBeGreaterThanOrEqual(opts.tail - 1e-6)
+    expect(r.xs[1] - r.barX[1]).toBeGreaterThanOrEqual(opts.pad - 1e-6)
   })
   it('slows down on longer notes: a half gets more room than a quarter, less than twice', () => {
     const r = layoutStrip([0, 1], [on(0, 0), on(0, 1), on(0, 3), on(1, 0)], opts)
@@ -308,17 +320,17 @@ describe('scrolling row layout', () => {
     expect(half).toBeGreaterThan(quarter)
     expect(half).toBeLessThan(2 * quarter)
   })
-  it('makes a dense bar faster, never squeezing a syllable', () => {
-    const r = layoutStrip([0], [on(0, 0, 60), on(0, 0.5, 60), on(0, 1)], opts)
-    expect(gaps(r.xs)[0]).toBeGreaterThanOrEqual(60 + opts.sep - 1e-6)
-    expect(gaps(r.xs)[1]).toBeCloseTo(gaps(r.xs)[0]) // the second eighth needs less, keeps the speed
+  it('widens only the gap a syllable needs, never squeezing it', () => {
+    const r = layoutStrip([0], [on(0, 0, 60), on(0, 0.5, 0), on(0, 1, 0)], opts)
+    expect(gaps(r.xs)[0]).toBeGreaterThanOrEqual(60 / 2 + opts.sep - 1e-6)
+    expect(gaps(r.xs)[1]).toBeLessThan(gaps(r.xs)[0]) // the second eighth needs less and gets less
   })
 })
 
 describe('beams', () => {
   const n = (beat: number, dur: number, role = 'chor', bar = 0) =>
     ({ start: bar * 4 + beat, end: bar * 4 + beat + dur, midi: 67, syllable: 'la', role, phrase: 0, bar, beat, dur }) as Note
-  const beats = (groups: Note[][]) => groups.map((g) => g.map((x) => x.beat))
+  const beats = (groups: Note[][][]) => groups.map((g) => g.map((col) => col[0].beat))
 
   it('beams back-to-back eighths of one beat', () => {
     expect(beats(beamGroups([n(0, 0.5), n(0.5, 0.5), n(1, 0.5), n(1.5, 0.5), n(2, 1)]))).toEqual([
@@ -339,11 +351,20 @@ describe('beams', () => {
     expect(beamGroups([n(3.5, 0.5), n(0, 0.5, 'chor', 1)])).toEqual([])
     expect(beamGroups([n(0, 1), n(1, 1)])).toEqual([])
   })
-  it('beams each role on its own', () => {
+  it('beams roles with the same rhythm once, as chords', () => {
     const g = beamGroups([n(0, 0.5, 'lena'), n(0, 0.5, 'chor'), n(0.5, 0.5, 'lena'), n(0.5, 0.5, 'chor')])
-    expect(g.map((x) => x.map((y) => y.role))).toEqual([
-      ['lena', 'lena'],
-      ['chor', 'chor'],
+    expect(g.map((x) => x.map((col) => col.map((y) => y.role)))).toEqual([
+      [
+        ['lena', 'chor'],
+        ['lena', 'chor'],
+      ],
+    ])
+  })
+  it('beams roles with different rhythms on their own', () => {
+    const g = beamGroups([n(0, 0.5, 'lena'), n(0.5, 0.5, 'lena'), n(0, 0.75, 'chor'), n(0.75, 0.25, 'chor')])
+    expect(beats(g)).toEqual([
+      [0, 0.5],
+      [0, 0.75],
     ])
   })
 
@@ -497,7 +518,7 @@ const recorder = () => {
         ? o[k]
         : (...a: unknown[]) => {
             calls.push([String(k), a])
-            return k === 'measureText' ? { width: 10 } : undefined
+            return k === 'measureText' ? { width: Math.max(10, 7 * String(a[0]).length) } : undefined // ~7 px a character, like 12 px text
           },
     set: (o, k, v) => {
       o[k] = v
@@ -621,6 +642,7 @@ describe('scrolling staff', () => {
       playhead: at('moveTo', 22 * s),
       heads: calls.filter(([k]) => k === 'ellipse').map(([, a]) => a[0] as number),
       barLines: at('moveTo', 30 * s).filter((x) => x > 4), // the top staff line starts at 4
+      clef: calls.find(([c, a]) => c === 'fillText' && a[0] === '\u{1D11E}')![1][1] as number,
     }
   }
   it('keeps the playhead still and moves notes and bar lines past it', () => {
@@ -630,7 +652,11 @@ describe('scrolling staff', () => {
     expect(b.barLines[0]).toBeLessThan(a.barLines[0])
   })
   it('shows the next bar before the playhead gets there', () => {
-    expect(frame(3).shown).toEqual([0, 2])
+    expect(frame(3).shown).toEqual([0, 2]) // playhead in bar 0, bar 1 in view
+  })
+  it('clef scrolls away with the row', () => {
+    expect(frame(6).clef).toBeLessThan(frame(0).clef)
+    expect(frame(-1).clef).toBeGreaterThan(0) // whole before the song starts
   })
   it('browsing: the view time stands at the playhead spot, staffTimeAt maps back, the playhead goes out of view', () => {
     const at = (t: number, view: number) => {
@@ -701,11 +727,11 @@ describe('staff beams', () => {
 describe('staff hyphens', () => {
   const n = (beat: number, syllable: string, bar = 0) =>
     ({ start: bar * 4 + beat, end: bar * 4 + beat + 1, midi: 67, syllable, role: 'chor', phrase: 0, bar, beat, dur: 1 }) as Note
-  /** Texts and their x on the page at `t`, one bar per page. */
-  const texts = (notes: Note[], t = 0) => {
+  /** Texts and their x at `t`, one bar per page unless `view` says otherwise. */
+  const texts = (notes: Note[], t = 0, view: object = { bars: 1 }) => {
     const song = { id: 'x', key: 'C', timeSig: [4, 4], bars: [0, 4, 8], notes, phrases: [], sections: [] } as unknown as Song
     const { ctx, calls } = recorder()
-    drawStaff(ctx, { song, roles: ['chor'], names: {}, t, frames: [], tolerance: 50, bars: 1 })
+    drawStaff(ctx, { song, roles: ['chor'], names: {}, t, frames: [], tolerance: 50, ...view })
     return calls.filter(([k]) => k === 'fillText').map(([, a]) => [a[0], a[1]] as [string, number])
   }
   it('draws a syllable without its hyphen and the hyphen between it and the next syllable', () => {
@@ -718,6 +744,19 @@ describe('staff hyphens', () => {
   it('draws the hyphen after the syllable when the word goes on on the next page', () => {
     const got = texts([n(3, 'Hir-'), n(0, 'ten', 1)])
     expect(got.map(([t]) => t)).toEqual(expect.arrayContaining(['Hir', '-']))
+  })
+  it('scrolling: a tight hyphen gets just its own width between the syllables, no space around it', () => {
+    const short = (beat: number, syllable: string) => ({ ...n(beat, syllable), end: beat + 0.25, dur: 0.25 })
+    const got = texts([short(0, 'Weihnachts-'), short(0.25, 'baumschmuck')], 0, { scroll: true })
+    const x = (s: string) => got.find(([t]) => t === s)![1]
+    // the recorder measures 7 px a character, at least 10: half of each syllable plus the dash
+    expect(x('baumschmuck') - x('Weihnachts')).toBeCloseTo(70 / 2 + 77 / 2 + 10)
+    expect(x('-')).toBeGreaterThan(x('Weihnachts'))
+    expect(x('-')).toBeLessThan(x('baumschmuck'))
+  })
+  it('leaves the hyphen out where it does not fit, on a squeezed page', () => {
+    const many = Array.from({ length: 16 }, (_, i) => ({ ...n(i / 4, 'Weihnachts-'), end: i / 4 + 0.25, dur: 0.25 }))
+    expect(texts(many).filter(([t]) => t === '-')).toHaveLength(1) // only after the last, whose word goes on off the page
   })
 })
 
