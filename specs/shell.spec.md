@@ -93,9 +93,9 @@ Feature: Guards
 
 - Production: the build reads `$MP_PRODUCTION/production.json` (`title`, `shortName`, `kicker`, `logoAlt`, `storageId`; `src/production-config.ts`) and takes `public/` (`logo.png`, `icons/icon-{180,192,512}.png`) from the production. Without `MP_PRODUCTION`: title `Musical Practice`, storageId `mp`, the neutral logo and icons in the engine's `public/`.
 - Storage per production: IndexedDB database `<storageId>`, localStorage `<storageId>.settings`, sessionStorage `<storageId>.sw-updated`. Productions served from one origin (e.g. two GitHub Pages projects of one account) need different storage ids.
-- Web manifest: name and short name from the production (also `apple-mobile-web-app-title` and page title, the name shown when installed), `display: standalone`, theme and background `#1F5FAB`, icons 180/192/512 from `public/`, all content inside the maskable safe circle (80 % diameter); 192 and 512 also listed with `purpose: maskable`, 180 is the `apple-touch-icon`.
+- Web manifest: name and short name from the production (also `apple-mobile-web-app-title` and the page title, the name shown when installed; on each screen the title reads `{heading} · {name}` and focus goes to the screen's heading, see Screens and focus), `display: standalone`, theme and background `#1F5FAB`, icons 180/192/512 from `public/`, all content inside the maskable safe circle (80 % diameter); 192 and 512 also listed with `purpose: maskable`, 180 is the `apple-touch-icon`.
 - Service worker precaches app shell (html, js, css, fonts, icons). `content/` never cached by the worker; library handles it.
-- Update: new worker installs, waits. On next app launch it activates. Toast `Neue Version geladen` for 4 s, build label small below. Never reload or prompt during practice.
+- Update: new worker installs, waits. On next app launch it activates. Toast `Neue Version geladen` for 4 s at the top (below the safe area; the controls sit at the bottom), build label small below. Never reload or prompt during practice.
 - Build label: `Version {version} · {dd.mm HH:MM}`. Version = engine tag at build time (`git describe --tags --always`: `v1.8.0` on the tag, `v1.8.0-3-gabc1234` past it, short commit without tags, `dev` without git). Date = build time, shown in the device's local time. Injected by `vite.config.ts` as `__BUILD__` (`src/build.ts`). Shown small under the kicker on songs and text screens and in the update toast.
   `[@test] ../tests/steps/shell.steps.ts`
 
@@ -122,6 +122,11 @@ Feature: Updates
     Then no toast, no reload, route unchanged
 ```
 
+## Screens and focus
+
+- Route change: the page title becomes `{first h1 or h2 of the screen} · {production title}` and that heading takes focus (`tabIndex -1`), so screen readers announce the new screen. Screens that load first (practice, run-through) do this once their content is there.
+- Sheets (settings, text settings, headphone, section list) are modal `<dialog>`s (`Modal` in `src/app/sheet.ts`): focus moves in and stays, the page behind is inert. Escape, a tap beside the sheet or the platform closing it (Android back) dismiss it; the headphone sheet counts that as `Weiter` (it is a hint, not a choice). When a sheet closes, focus goes back to where it was.
+
 ## Settings sheet
 
 Opened from the gear button on songs and practice screens. Items, top to bottom:
@@ -132,7 +137,7 @@ Opened from the gear button on songs and practice screens. Items, top to bottom:
 4. `Mikrofon`: select, `Automatisch (eingebautes Mikrofon)` (`micDeviceId` '') plus every audio input by label (`Mikrofon {n}` while labels are hidden before permission). Saves `micDeviceId`; `pitch.setDevice` restarts a running mic on it.
 5. `Mikrofon testen`: button starts pitch engine, shows level bar and detected note name, stops on sheet close.
 6. `Kopfhörer`: text `Bitte mit Kopfhörern üben, sonst hört das Mikrofon die Aufnahme mit.` and tip `Tipp: Miss für jeden Kopfhörer einmal die Verzögerung (Einstellungen, „Verzögerung messen“). Dann passen Noten und Bewertung zu dem, was du hörst.`
-7. `Sperren und Daten löschen`: red button, confirm dialog `Alle Lieder und Ergebnisse werden von diesem Gerät gelöscht. Fortfahren?` with `Löschen` / `Abbrechen`. Confirm calls vault.lock, then route start.
+7. `Sperren und Daten löschen`: red button, confirm dialog `Alle Lieder und Ergebnisse werden von diesem Gerät gelöscht. Fortfahren?` with `Löschen` / `Abbrechen`. Opening it puts focus on `Abbrechen`; `Abbrechen` puts it back on the red button. Confirm calls vault.lock, then route start.
 
 `[@test] ../tests/steps/shell.steps.ts`
 
@@ -258,11 +263,11 @@ CSS custom properties in `tokens.css`, from the canvas:
 | `--bg` | #1F5FAB |
 | `--surface` | #17498C |
 | `--line` | #3F78BF |
-| `--accent` | #C8E05A |
+| `--accent` | #CFE566 |
 | `--ink` | #0F2F57 |
 | `--text` | #FFFFFF |
 | `--muted` | #CFE0F5 |
-| `--other` | #A9D3F7 |
+| `--other` | #BDDEFA |
 | `--high` / `--low` | #FFB35C / #8FE3FF (results) |
 | `--card` | #FFFFFF (white cards) |
 | `--warn` | #FFD166 (missed hint) |

@@ -57,7 +57,7 @@ Dialog mode in the PWA. The actor picks role(s). The app speaks every other role
 - Own lines: three modes plus *Vorsprechen* (all lines are rendered anyway).
 - Song items: jump to the pitch trainer and back to the same place. No song audio inside the dialog flow.
 - Script audio is part of the full library download after unlock.
-- Cue engine defaults from the PRD: silence 1.2 s (0.5 to 3), hard timeout 20 s with a hint, mic only while the actor's turn is open.
+- Cue engine defaults from the PRD: silence 1.2 s (0.5 to 3), hard timeout 20 s with a hint (60 s or never in the text settings), mic only while the actor's turn is open.
 
 ## Module seams
 

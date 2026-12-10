@@ -41,8 +41,8 @@ export interface Marks {
 export const COLORS = {
   bg: '#1F5FAB',
   select: '#F08C14',
-  accent: '#C8E05A',
-  other: '#A9D3F7',
+  accent: '#CFE566',
+  other: '#BDDEFA',
   muted: '#CFE0F5',
   line: '#3F78BF',
   surface: '#17498C',

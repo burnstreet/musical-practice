@@ -1,4 +1,4 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import type { Manifest } from '../../core/content'
 import { production } from '../../production'
 import { getContext } from '../context'
@@ -20,6 +20,7 @@ export class GuStart extends LitElement {
     form { flex: 1 1 340px; max-width: 440px; display: flex; flex-direction: column; gap: 14px; background: var(--surface); border-radius: 24px; padding: 22px 20px; box-sizing: border-box; }
     label { font-size: 14px; font-weight: 700; }
     .field { display: flex; align-items: center; height: 56px; border-radius: 16px; background: var(--card); padding: 0 6px 0 16px; gap: 10px; color: var(--bg); }
+    .field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
     input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: var(--ink); }
     input::placeholder { color: #5B6F8C; }
     .toggle { width: 44px; height: 44px; border: 0; background: transparent; color: var(--bg); display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -117,13 +118,14 @@ export class GuStart extends LitElement {
         <div class="field">
           ${lock}
           <input id="pw" type=${this.show ? 'text' : 'password'} placeholder="Passwort eingeben" autocomplete="current-password"
+            aria-invalid=${this.error ? 'true' : 'false'} aria-describedby=${this.error ? 'err' : nothing}
             .value=${this.value} @input=${(e: Event) => (this.value = (e.target as HTMLInputElement).value)} />
           <button type="button" class="toggle" aria-label=${this.show ? 'Passwort verbergen' : 'Passwort anzeigen'}
             @click=${() => (this.show = !this.show)}>${eye}</button>
         </div>
-        ${this.error ? html`<p class="err" role="alert">${this.error}</p>` : ''}
-        ${this.known ? html`<p class="size">${size}</p>` : ''}
-        <button class="go" type="submit" ?disabled=${!this.value || this.busy || this.mb === null}>${this.busy ? 'Prüfe…' : 'Entsperren'}</button>
+        ${this.error ? html`<p class="err" id="err" role="alert">${this.error}</p>` : ''}
+        ${this.known ? html`<p class="size" id="size">${size}</p>` : ''}
+        <button class="go" type="submit" aria-describedby=${this.mb === null && this.known ? 'size' : nothing} ?disabled=${!this.value || this.busy || this.mb === null}>${this.busy ? 'Prüfe…' : 'Entsperren'}</button>
       </form>
       <p class="foot">${shield}<span>Alle Lieder und Stimmen sind verschlüsselt. Das Passwort wird nur auf diesem Gerät gespeichert, du musst es nur einmal eingeben.</span></p>
     </div>`

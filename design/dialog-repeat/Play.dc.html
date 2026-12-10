@@ -87,10 +87,10 @@ button{font-family:inherit;cursor:pointer}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8E05A","options":["#C8E05A","#8FD16A","#FFD166","#FFFFFF"]},"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#CFE566","options":["#CFE566","#8FD16A","#FFD166","#FFFFFF"]},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
 renderVals() {
-const accent = this.props.accent ?? '#C8E05A';
+const accent = this.props.accent ?? '#CFE566';
 const items = [
   ['Vater', 'Und dann bist du den ganzen Weg gerannt?'],
   ['Lena', 'Nur das letzte Stück.'],
@@ -101,7 +101,7 @@ const n = items.length;
 const past = items.map(([role, text], i) => ({
   role: role === 'Lena' ? 'Lena · du' : role, text,
   isLine: !!role, isDir: !role,
-  who: role === 'Lena' ? accent : '#A9D3F7',
+  who: role === 'Lena' ? accent : '#BDDEFA',
   fade: String(0.3 + 0.4 * (i + 1) / n),
 }));
 return { accent, past };

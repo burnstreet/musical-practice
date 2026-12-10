@@ -1,4 +1,4 @@
-import { css, html, LitElement, svg } from 'lit'
+import { css, html, LitElement, nothing, svg } from 'lit'
 import { buildLabel } from '../../build'
 import type { RoleId } from '../../core/content'
 import { production } from '../../production'
@@ -100,9 +100,9 @@ export class GuRoles extends LitElement {
 export class GuModeTabs extends LitElement {
   static styles = css`
     :host { display: block; }
-    [role='tablist'] { display: flex; background: var(--surface); border-radius: 22px; padding: 4px; gap: 4px; }
+    nav { display: flex; background: var(--surface); border-radius: 22px; padding: 4px; gap: 4px; }
     button { flex: 1; height: 40px; border-radius: 18px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
-    button[aria-selected='true'] { background: var(--accent); color: var(--ink); font-weight: 700; }
+    button[aria-current='page'] { background: var(--accent); color: var(--ink); font-weight: 700; }
   `
   static properties = { active: {} }
   declare active: 'songs' | 'text'
@@ -126,8 +126,8 @@ export class GuModeTabs extends LitElement {
   render() {
     if (!getContext().library.hasScript()) return ''
     const tab = (id: 'songs' | 'text', label: string) =>
-      html`<button role="tab" aria-selected=${this.active === id} @click=${() => this.pick(id)}>${label}</button>`
-    return html`<div role="tablist" aria-label="Was üben">${tab('songs', 'Lieder')}${tab('text', 'Text')}</div>`
+      html`<button aria-current=${this.active === id ? 'page' : nothing} @click=${() => this.pick(id)}>${label}</button>`
+    return html`<nav aria-label="Was üben">${tab('songs', 'Lieder')}${tab('text', 'Text')}</nav>`
   }
 }
 

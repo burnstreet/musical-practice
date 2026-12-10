@@ -13,7 +13,7 @@ Pure. No audio, no mic, no timers: the host feeds events with a clock `now` (ms)
 export type CueState = 'playing' | 'direction' | 'song' | 'waiting' | 'speaking' | 'prompting' | 'paused' | 'done'
 export interface CueOptions {
   roles: RoleId[]            // the actor's role set
-  hardTimeoutMs: number      // default 20000
+  hardTimeoutMs: number      // default 20000; Infinity: never
   directionMs: number        // default 2500
   showDirections: boolean    // false: directions are left out of the flow
   songMs?: number            // play this many ms of a song cue, then move on; unset: wait for a tap

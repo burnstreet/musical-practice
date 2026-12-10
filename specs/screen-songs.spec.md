@@ -18,10 +18,11 @@ Strings:
 | legend | `deine Rolle singt mit` |
 | progress | `Lädt … {done} von {total} MB` |
 | progressDone | hidden |
-| progressError | `Download unterbrochen. Beim nächsten Start geht es weiter.` |
+| progressError | `Download unterbrochen.`, button `Weiterladen` (runs `sync` again) |
 | loading | `wird geladen` |
-| modeAll | `Mit Voicetrack` / `Alle Stimmen sind zu hören.` |
-| modeOthers | `Voicetrack nur für andere` / `Meine Rolle ist stumm, die anderen Stimmen sind zu hören.` |
+| modeLabel | `Voicetrack` (above the options, names the radio group) |
+| modeAll | `Alle Stimmen` / `Alle Stimmen sind zu hören.` |
+| modeOthers | `Nur für andere` / `Meine Rolle ist stumm, die anderen Stimmen sind zu hören.` |
 | modeBacking | `Nur Playback` / `Nur die Begleitung, keine Stimmen.` |
 | start | `Üben starten` |
 | settings | `Einstellungen`, short `Einst`; aria `Einstellungen` |
@@ -64,6 +65,13 @@ Feature: Songs screen
     Then "Lädt … 30 von 95 MB" is visible
     When sync finishes without error
     Then the progress bar is hidden
+
+  Scenario: retry an interrupted download
+    Given sync at 30 of 95 MB
+    When sync ends with an error
+    Then "Download unterbrochen." is visible
+    When I press "Weiterladen"
+    Then sync runs again
 
   Scenario: start practice
     Given row 8 expanded with "Nur Playback" chosen

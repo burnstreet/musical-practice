@@ -240,7 +240,7 @@ export default steps(({ Given, When, Then }) => {
   })
   Then(/^the "Text" tab is hidden$/, async (ctx) => {
     await mount(ctx, 'gu-songs')
-    expect(all(ctx).some((e) => e.getAttribute('role') === 'tab' && e.textContent!.trim() === 'Text')).toBe(false)
+    expect(all(ctx).some((e) => e.matches('nav button') && e.textContent!.trim() === 'Text')).toBe(false)
   })
 
   // Run-through
@@ -343,6 +343,28 @@ export default steps(({ Given, When, Then }) => {
   Then(/^the cue engine receives tap$/, (ctx) => {
     expect(ctx.sent).toEqual(['tap'])
     expect(ctx.el.dialog.cue.state).toBe('playing')
+  })
+  When(/^I press the space bar on the "([^"]+)" button$/, async (ctx, label) => {
+    const b = all(ctx).find((e) => e.matches('button') && (e.getAttribute('aria-label') ?? e.textContent!.trim()) === label)!
+    b.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, composed: true }))
+    await settle(ctx.el)
+  })
+  Then(/^the cue engine receives nothing$/, (ctx) => {
+    expect(ctx.sent).toEqual([])
+  })
+  Given(/^the wait for my line is (60 s|Nie) and my turn is open$/, async (ctx, wait) => {
+    fake(ctx)
+    settings.set({ roles: ['lena'], dialog: { ...settings.get().dialog, timeoutMs: wait === 'Nie' ? 0 : 60000 } })
+    ctx.script = { scenes: [scene('s1', [line('a001', 'lena', 'Ich komme.'), line('m001', 'vater', 'Gut.')])] }
+    await running(ctx)
+  })
+  When(/^nothing is heard for (\d+) s$/, async (ctx, s) => {
+    ctx.now = +s * 1000
+    ctx.tick()
+    await settle(ctx.el)
+  })
+  Then(/^no missed hint is visible$/, (ctx) => {
+    expect(ctx.el.shadowRoot!.textContent).not.toContain('Nichts gehört')
   })
   Given(/^the cue effect missed$/, async (ctx) => {
     fake(ctx)

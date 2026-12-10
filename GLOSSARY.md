@@ -111,7 +111,7 @@ _Avoid_: Valid, finished
 The sung voices as heard from the Voices stem. Named after the cast's word for the guide recording.
 
 **Voicetrack mode**:
-How the voices are heard while practising: *Mit Voicetrack* (all voices), *Voicetrack nur für andere* (my role spans muted), *Nur Playback* (backing only).
+How the voices are heard while practising: *Alle Stimmen* (all voices), *Nur für andere* (my role spans muted), *Nur Playback* (backing only).
 _Avoid_: Stem mode, mute mode, karaoke mode
 
 **Tempo**:

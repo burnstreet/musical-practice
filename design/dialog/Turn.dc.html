@@ -45,7 +45,7 @@ button{font-family:inherit;cursor:pointer}
 </sc-if>
 </sc-for>
 
-<div style="background:#C8E05A;color:#0F2F57;border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:10px">
+<div style="background:#CFE566;color:#0F2F57;border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
 <span style="font-family:'Fraunces',serif;font-size:20px;font-weight:600">Du bist dran</span>
 <sc-if value="{{waiting}}" hint-placeholder-val="{{true}}">
@@ -111,7 +111,7 @@ const n = items.length;
 const past = items.map(([role, text], i) => ({
   role: role === 'Lena' ? 'Lena · du' : role, text,
   isLine: !!role, isDir: !role,
-  who: role === 'Lena' ? '#C8E05A' : '#A9D3F7',
+  who: role === 'Lena' ? '#CFE566' : '#BDDEFA',
   fade: String(0.35 + 0.5 * (i + 1) / n),
 }));
 const texts = ['Tante Ilse mag doch Spieluhren. Da drüben am Kiosk gibt es welche, mit kleinen Eisenbahnen drin!', 'Darf ich eine aussuchen?'];

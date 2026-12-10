@@ -38,7 +38,7 @@ export class GuText extends LitElement {
     .title { display: block; font-size: 15px; font-weight: 700; }
     .meta { display: block; font-size: 12px; margin-top: 2px; }
     .listhead { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
-    h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; }
+    h1 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 600; }
     .legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
     .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--accent); display: inline-block; }
     ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -104,7 +104,7 @@ export class GuText extends LitElement {
           </button>`
           : ''
       }
-      <div class="listhead"><h2>Szene wählen</h2><span class="legend"><span class="dot"></span>deine Zeilen</span></div>
+      <div class="listhead"><h1>Szene wählen</h1><span class="legend"><span class="dot"></span>deine Zeilen</span></div>
       <ul>
         ${
           script

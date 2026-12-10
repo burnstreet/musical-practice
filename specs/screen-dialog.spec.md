@@ -32,7 +32,7 @@ Artboard D1, top. Replaces the role chips of screen-songs.
 
 ## Mode switch
 
-- Tab pair `Lieder` | `Text` below the role bar, `role="tablist"`. `Lieder` = route `#/songs`, `Text` = route `#/text`. Last tab kept in `settings.tab`.
+- Tab pair `Lieder` | `Text` below the role bar: a `nav` of two buttons, the active one `aria-current="page"` (they switch routes, so no `tablist`). `Lieder` = route `#/songs`, `Text` = route `#/text`. Last tab kept in `settings.tab`.
 
 ## Scene selection (`#/text`)
 
@@ -59,7 +59,7 @@ Artboards D2 (others speak), D3 (my turn), D4 (song cue, direction, missed hint)
 |---|---|
 | title | `Szene {n} · {title}` |
 | me | `{role} · du` |
-| upNext | `Gleich du · {roles}, {n} Zeilen` / `Mikro noch aus` |
+| upNext | `Gleich du · {roles}, {n} Zeilen` / `Mikrofon noch aus` |
 | myTurn | `Du bist dran` |
 | listening | `hört zu` |
 | speaking | `du sprichst` |
@@ -89,7 +89,7 @@ Artboards D2 (others speak), D3 (my turn), D4 (song cue, direction, missed hint)
   - `song`: white card `songCue` with `songPractice` (route `#/practice/{songId}`; coming back resumes at this item) and `songContinue` (tap event).
 - Controls, phone, while running: back, `skip` (only in `playing`), pause (accent), speed of others (`1,0×`, opens settings). In my turn: back, `next` (large, tap event), pause.
 - `missed` effect: status bar above the flow with `again` (back event) until the next turn of mine starts.
-- Desktop (artboard Desktop D2): scene list left, flow right, same states. Space bar = `next` in my turn, = pause elsewhere.
+- Desktop (artboard Desktop D2): scene list left, flow right, same states. Space bar = `next` in my turn, = pause elsewhere; not while focus is on a control other than a flow row (that control gets it) or a modal sheet is open.
 - Leaving the screen or pausing stores `position()` per role set in `settings.dialogPositions`.
 
 ## Paused scene view and repeat
@@ -134,14 +134,16 @@ Artboard D5. Sheet opened from the run-through and the scene selection.
 | ownLine | `Eigene Zeile` / `Zeigen` · `Anfang` · `Verstecken` |
 | ownLineHint | `Anfang: die ersten drei Wörter, der Rest zum Aufdecken.` |
 | silence | `Pause bis weiter` / `So lange still, dann geht es weiter.` |
+| timeout | `Warten auf deine Zeile` / `20 s` · `60 s` · `Nie` / `Hört das Mikrofon so lange nichts, geht es ohne dich weiter.` |
 | rate | `Sprechtempo der anderen` |
 | directions | `Regieanweisungen anzeigen` |
 | shortSongs | `Lieder kürzen (5 s)` |
-| headphones | `Mit Kopfhörern üben. Sonst hört das Mikro die anderen Stimmen und geht zu früh weiter.` |
-| micTest | `Mikro testen` / `sprich etwas` |
+| headphones | `Mit Kopfhörern üben. Sonst hört das Mikrofon die anderen Stimmen und geht zu früh weiter.` |
+| micTest | `Mikrofon testen` / `sprich etwas` |
 | done | `Fertig` |
+| allSettings | `Alle Einstellungen: Mikrofon, Verzögerung, Sperren` (last; closes this sheet and opens the settings sheet) |
 
-- Values in `settings.dialog`: `hint` (`show` / `start` / `hide`, default `start`), `silenceMs` (500–3000, step 100, default 1200), `rate` (0.8–1.3, step 0.1, default 1.0), `showDirections` (default true), `shortSongs` (default false).
+- Values in `settings.dialog`: `hint` (`show` / `start` / `hide`, default `start`), `silenceMs` (500–3000, step 100, default 1200), `timeoutMs` (20000 / 60000 / 0 = never, default 20000; the cue engine's `hardTimeoutMs`, WCAG 2.2.1), `rate` (0.8–1.3, step 0.1, default 1.0), `showDirections` (default true), `shortSongs` (default false).
 - `shortSongs` on: a song cue plays 5 s of the song from the start of `Strophe 1` (else its first sung note, else 0) with a 0.5 s fade in and out, then the run-through moves on by itself. The card shows the title as before. A song that is not downloaded keeps the card waiting for a tap. Off: the card waits for a tap. Closing the sheet with a changed value starts the cue again at the current turn.
 - The screen stays awake while the run-through is not paused (screen lock off); paused, done or left, the lock is released.
 - The own-line mode is set only here, never on the run-through.
@@ -219,6 +221,18 @@ Feature: Run-through
     Given the cue effect missed
     Then "Nichts gehört, nach 20 s weitergemacht." and "Nochmal" are visible
 
+  Scenario: the wait for my line is longer when set
+    Given the wait for my line is 60 s and my turn is open
+    When nothing is heard for 20 s
+    Then no missed hint is visible
+    When nothing is heard for 60 s
+    Then "Nichts gehört, nach 60 s weitergemacht." and "Nochmal" are visible
+
+  Scenario: no time limit
+    Given the wait for my line is Nie and my turn is open
+    When nothing is heard for 600 s
+    Then no missed hint is visible
+
   Scenario: song cue jumps and returns
     Given the cue state song with song "04"
     When I press "Lied üben"
@@ -230,6 +244,11 @@ Feature: Run-through
     Given the cue state waiting
     When I press the space bar
     Then the cue engine receives tap
+
+  Scenario: space bar on a control is the control's
+    Given the cue state waiting
+    When I press the space bar on the "Pause" button
+    Then the cue engine receives nothing
 
   Scenario: up next, then the repeat again
     Given settings.roles [lena]

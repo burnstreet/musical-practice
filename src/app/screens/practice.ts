@@ -8,17 +8,21 @@ import { type AppContext, getContext } from '../context'
 import type { DrawState, Marks } from '../draw/canvas'
 import { draw as drawRoll, octaveVote, ROLL_SPOT, rollTimeAt, rollWindow } from '../draw/roll'
 import { barsPerPage, draw as drawStaff, pageOf, staffSpot, staffTimeAt } from '../draw/staff'
+import { announceScreen } from '../focus'
 import { icon, shapes } from '../icons'
-import { abRange, einsatzRange, leadInRange, ownSpans, phraseRange, type RepeatKind, sectionAt, snapToBar, trimSection } from '../repeat'
+import { abRange, clock, einsatzRange, leadInRange, ownSpans, phraseRange, type RepeatKind, sectionAt, snapToBar, trimSection } from '../repeat'
+import '../section-sheet'
 import { Takes } from '../takes'
 import { wake } from '../wake-lock'
 
-const MODES: Record<Mode, [label: string, next: Mode]> = {
-  all: ['alle Stimmen', 'others'],
-  others: ['nur für andere', 'backing'],
-  backing: ['nur Playback', 'all'],
-}
-const NEXT_TEMPO: Record<Tempo, Tempo> = { 100: 90, 90: 80, 80: 70, 70: 100 }
+const MODES: [Mode, string][] = [
+  ['all', 'Alle'],
+  ['others', 'Für andere'],
+  ['backing', 'Playback'],
+]
+const TEMPOS: Tempo[] = [100, 90, 80, 70]
+/** Browsers before the Popover API (iOS 16) cycle the tempo on the button instead. */
+const POPOVER = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype
 const CHIPS: [RepeatKind, string][] = [
   ['off', 'Aus'],
   ['phrase', 'Phrase'],
@@ -26,13 +30,11 @@ const CHIPS: [RepeatKind, string][] = [
   ['einsatz', 'Einsatz'],
   ['ab', 'A–B'],
 ]
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 // Icons from the artboards
 const BACK = icon(shapes.back, 20)
 const GEAR = icon(shapes.sliders, 20)
 const CHART = icon(svg`<path d="M5 20V12M12 20V5M19 20v-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>`, 20)
-const CHEVRON = icon(svg`<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`, 16)
 const TO_START = icon(shapes.toStart)
 const SKIP_PREV = icon(svg`<g fill="currentColor"><path d="M18 5v14l-9-7z"/><rect x="6" y="5" width="2.5" height="14" rx="1"/></g>`, 20)
 const SKIP_NEXT = icon(svg`<g fill="currentColor"><path d="M6 5v14l9-7z"/><rect x="15.5" y="5" width="2.5" height="14" rx="1"/></g>`, 20)
@@ -106,6 +108,7 @@ export class GuPractice extends LitElement {
     kind: { state: true },
     pointA: { state: true },
     view: { state: true },
+    sectionsOpen: { state: true },
   }
   static styles = css`
     :host { display: grid; gap: 12px; box-sizing: border-box; min-height: 100vh; padding: 28px 20px 24px; max-width: 560px; margin: 0 auto;
@@ -125,16 +128,23 @@ export class GuPractice extends LitElement {
     h1 { font-family: var(--font-display); font-size: 19px; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     header p { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
     .note { grid-area: note; margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--ink); color: var(--text); font-size: 14px; }
-    .mode { grid-area: mode; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 14px; }
-    .mode span { color: var(--muted); }
-    .mode b { display: flex; align-items: center; gap: 8px; }
+    .note button { background: none; color: var(--accent); font-weight: 700; text-decoration: underline; padding: 0; } /* inline in the sentence, like a link */
+    .mode { grid-area: mode; height: 44px; box-sizing: border-box; border-radius: 14px; background: var(--surface); display: flex; gap: 2px; padding: 4px; font-size: 13px; }
+    .mode span { align-self: center; padding: 0 10px 0 8px; color: var(--muted); }
+    .mode button { flex: 1 1 auto; border-radius: 10px; background: transparent; padding: 0 6px; white-space: nowrap; }
+    .mode button[aria-pressed='true'] { background: var(--accent); color: var(--ink); font-weight: 700; }
+    .tempo-pick { display: none; position: fixed; inset: auto; margin: 0; width: 248px; overflow: visible; box-sizing: border-box; padding: 4px; gap: 4px; border: 0; border-radius: 16px; background: var(--ink); box-shadow: 0 8px 24px rgba(8, 30, 60, 0.5); }
+    .tempo-pick:popover-open { display: flex; }
+    .tempo-pick button { flex: 1; min-width: 0; padding: 0; height: 52px; border-radius: 12px; font-weight: 700; }
+    .tempo-pick button[aria-pressed='true'] { background: var(--accent); color: var(--ink); }
+    gu-section-sheet { position: absolute; } /* a modal: no cell in the grid */
     .card { background: var(--surface); border-radius: 20px; padding: 12px 10px 8px; }
     .staff { grid-area: staff; display: flex; flex-direction: column; gap: 6px; }
     .legend { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); padding: 0 4px; }
     .legend span { display: flex; align-items: center; gap: 6px; }
     .legend i { width: 10px; height: 10px; border-radius: 5px; background: var(--accent); }
     .legend i.other { background: var(--other); }
-    canvas { display: block; width: 100%; touch-action: none; } /* swipes browse the song (paused), they do not scroll the page */
+    canvas { display: block; width: 100%; touch-action: pan-y pinch-zoom; } /* sideways swipes browse the song (paused); pinch zoom stays */
     .staff canvas { height: 112px; }
     .roll { grid-area: roll; }
     .roll canvas { height: 188px; } /* rows plus the lyric strip at the bottom */
@@ -163,7 +173,7 @@ export class GuPractice extends LitElement {
     .intro { flex: none; margin-left: auto; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; }
     .progress { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
     .progress .track { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-    .progress .segs { position: relative; height: 22px; }
+    .progress .segs { position: relative; height: 24px; }
     .progress .seg { position: absolute; top: 0; bottom: 0; padding: 0 4px; margin: 0 1px; border-radius: 6px; font-size: 11px; color: var(--muted);
       overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .progress .seg[aria-pressed='true'] { color: var(--accent); }
@@ -194,7 +204,7 @@ export class GuPractice extends LitElement {
       .main { width: 60px; height: 60px; }
     }
     /* small phone (360x740): a shorter staff, so sections plus the hint still fit */
-    @media (max-width: 959px) and (orientation: portrait) and (max-height: 760px) { .staff canvas { height: 96px; } }
+    @media (max-width: 959px) and (orientation: portrait) and (max-height: 760px) { .staff canvas { height: 94px; } }
     /* phone turned sideways: staff and roll on the left, the controls beside them, all on one screen (the roll takes what the rows leave) */
     @media (orientation: landscape) and (max-height: 560px) {
       :host { max-width: none; min-height: 100dvh; padding: 6px 16px; gap: 6px; column-gap: 12px; grid-template-columns: minmax(0, 1fr) 320px;
@@ -233,6 +243,8 @@ export class GuPractice extends LitElement {
   declare pointA: number | null
   /** Paused browsing: the heard time staff and roll show at their playhead spot; null = they follow the heard time. */
   declare view: number | null
+  /** The section list of the Abschnitt chip is open. */
+  declare sectionsOpen: boolean
   /** Voiced and unvoiced frames while paused, stamped by wall clock `s` (song time stands still): the readout's only input then. */
   private held: { s: number; midi: number | null }[] = []
   /** The pointer down on a canvas: start x, last x, whether it moved past TAP_PX, recent [ms, x] for the release speed. */
@@ -271,6 +283,7 @@ export class GuPractice extends LitElement {
     this.kind = 'off'
     this.pointA = null
     this.view = null
+    this.sectionsOpen = false
   }
 
   connectedCallback() {
@@ -293,6 +306,7 @@ export class GuPractice extends LitElement {
   updated(changed: Map<string, unknown>) {
     if (changed.has('songId') && this.songId) this.enter().catch(console.error)
     if (!this.loaded) return
+    if (changed.has('loaded') && !changed.get('loaded')) announceScreen(this.renderRoot)
     const { settings, library } = getContext()
     const s = settings.get()
     const names = Object.fromEntries(library.roles().map((r) => [r.id, r.name]))
@@ -352,16 +366,20 @@ export class GuPractice extends LitElement {
       wired.add(pitch)
       pitch.on('frame', (f) => current?.onFrame(f))
     }
-    if (this.singsHere)
-      this.mic =
-        (await pitch.start(
-          () => engine.time(),
-          () => engine.latency(),
-          s.micDeviceId,
-        )) === 'ok'
+    if (this.singsHere) await this.startMic()
     ctx.live = { songId: this.songId, song: loaded, session: this.session, takes: this.takes }
     this.t = engine.time()
     this.loaded = loaded
+  }
+
+  private async startMic() {
+    const { engine, pitch, settings } = getContext()
+    this.mic =
+      (await pitch.start(
+        () => engine.time(),
+        () => engine.latency(),
+        settings.get().micDeviceId,
+      )) === 'ok'
   }
 
   private async play() {
@@ -427,6 +445,16 @@ export class GuPractice extends LitElement {
   private setTempo(t: Tempo) {
     getContext().engine.setTempo(t)
     this.tempo = t
+  }
+
+  /** The tempo choice opens just above its button, kept inside the screen (its width is fixed in CSS). */
+  private placeTempo = (e: Event) => {
+    if ((e as ToggleEvent).newState !== 'open') return
+    const pop = e.currentTarget as HTMLElement
+    const r = this.renderRoot.querySelector('[popovertarget="tempo"]')!.getBoundingClientRect()
+    const w = 248
+    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`
+    pop.style.bottom = `${innerHeight - r.top + 8}px`
   }
 
   private seek(sec: number) {
@@ -556,8 +584,8 @@ export class GuPractice extends LitElement {
     if (kind === 'phrase') range = phraseRange(song, now)
     if (kind === 'einsatz') range = einsatzRange(song, roles, now)
     if (kind === 'section') {
-      const s = sectionAt(song, now)
-      if (s) return this.pickSection(s)
+      this.sectionsOpen = true // the list picks the section
+      return
     }
     if (kind !== 'off' && !range) return // nothing to repeat: stay as is
     this.pointA = null
@@ -633,11 +661,18 @@ export class GuPractice extends LitElement {
     this.leadInTo(start)
   }
 
-  /** First sung note of any role, while the heard time is before it and its lead-in lands after 0; else null. */
-  private introEnd(): number | null {
+  /**
+   * The jump button on the repeat line: the first sung note of any role (`introSkip`), then my first entry (`toMine`),
+   * each while the playback time is before its lead-in landing. The playback position, not the heard time: right after
+   * the jump the heard time still lies the delay before the landing.
+   */
+  private jumpTarget(): { label: string; start: number; span?: Span } | null {
     const { song } = this.loaded!
+    const before = (start: number) => this.t < leadInStart(start, song.bars) - 0.05
     const first = Math.min(...song.notes.map((n) => n.start))
-    return first < Infinity && this.heard() < first && leadInStart(first, song.bars) > 0 ? first : null
+    if (first < Infinity && before(first)) return { label: 'Intro überspringen', start: first }
+    const mine = ownSpans(song, getContext().settings.get().roles)[0]
+    return mine && before(mine.start) ? { label: 'Zu meinem Einsatz', start: mine.start, span: mine } : null
   }
 
   /** `{name} · {m:ss}–{m:ss}`; A–B with A only: `A {m:ss} · B noch nicht gesetzt`; '' without a repeat. */
@@ -688,7 +723,7 @@ export class GuPractice extends LitElement {
     const marks = this.marks()
     const pct = (sec: number) => `${(sec / dur) * 100}%`
     const skip = this.skipTargets()
-    const intro = this.introEnd()
+    const jump = this.jumpTarget()
     // paused: the roll's window around the view time
     const span = rollWindow(this.renderRoot.querySelector<HTMLElement>('.roll canvas')?.clientWidth ?? 0)
     const at = (this.view ?? this.heard()) - span * ROLL_SPOT
@@ -712,16 +747,19 @@ export class GuPractice extends LitElement {
         : !this.singsHere
           ? html`<p class="note" role="status">Deine Rolle singt hier nicht. Nur Zuhören.</p>`
           : !this.mic
-            ? html`<p class="note" role="alert">Mikrofon nicht erlaubt. Du hörst das Lied, aber ohne Bewertung.</p>`
+            ? html`<p class="note" role="alert">Mikrofon nicht erlaubt: Lied ohne Bewertung. <button @click=${() => this.startMic()}>Nochmal versuchen</button></p>`
             : ''
     }
-    <button class="mode" ?disabled=${!this.singsHere && !this.rapsHere} @click=${() => this.setMode(MODES[this.mode][1])}><span>Voicetrack</span><b>${MODES[this.mode][0]}${CHEVRON}</b></button>
+    <div class="mode" role="group" aria-labelledby="vt"><span id="vt">Voicetrack</span>${MODES.map(
+      ([m, label]) =>
+        html`<button aria-pressed=${this.mode === m} ?disabled=${!this.singsHere && !this.rapsHere} @click=${() => this.setMode(m)}>${label}</button>`,
+    )}</div>
     <section class="card staff">
       <div class="legend"><span><i></i>Meine Stimme · ${mine}</span><span><i class="other"></i>Andere</span></div>
-      <canvas @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up} @wheel=${this.wheel}></canvas>
+      <canvas role="img" aria-label="Noten, Takt ${firstBar === lastBar ? firstBar : `${firstBar} bis ${lastBar}`}" @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up} @wheel=${this.wheel}></canvas>
     </section>
-    <section class="card roll"><canvas @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up} @wheel=${this.wheel}></canvas></section>
-    <section class="card readout" aria-live="polite">
+    <section class="card roll"><canvas role="img" aria-label="Tonhöhen-Verlauf" @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up} @wheel=${this.wheel}></canvas></section>
+    <section class="card readout">
       <div class="line"><span><big>${readout.big}</big><small>${readout.label}</small></span><strong>${readout.text}</strong></div>
       <div class="meter">
         <div class="band" style="left:${50 - s.tolerance / 2}%;width:${s.tolerance}%"></div>
@@ -735,13 +773,13 @@ export class GuPractice extends LitElement {
       <div class="repeat" role="group" aria-label="Wiederholen">
         <div class="line">
           <span class="label">Wiederholen</span>
-          ${status ? html`<p class="status" role="status">${status}</p>` : ''}
+          <p class="status" role="status">${status}</p>
           ${
             !this.playing && this.view !== null
               ? html`<button class="intro" @click=${() => this.toMarker()}>Zum Marker</button>`
-              : intro === null
+              : jump === null
                 ? ''
-                : html`<button class="intro" @click=${() => this.skipTo(intro)}>Intro überspringen</button>`
+                : html`<button class="intro" @click=${() => this.skipTo(jump.start, jump.span)}>${jump.label}</button>`
           }
         </div>
         <div class="chips">
@@ -772,7 +810,7 @@ export class GuPractice extends LitElement {
                 : ''
             }
             ${view ? html`<div class="view" style="left:${pct(view[0])};right:${pct(dur - view[1])}"></div>` : ''}
-            <input type="range" aria-label="Position" min="0" max=${dur} step="0.1" .value=${String(this.t)} @input=${(e: Event) => this.seek(+(e.target as HTMLInputElement).value)} />
+            <input type="range" aria-label="Position" aria-valuetext=${clock(this.t)} min="0" max=${dur} step="0.1" .value=${String(this.t)} @input=${(e: Event) => this.seek(+(e.target as HTMLInputElement).value)} />
           </div>
         </div>
         <span>${clock(dur)}</span>
@@ -780,16 +818,28 @@ export class GuPractice extends LitElement {
       <div class="buttons">
         <button class="round" aria-label="Zurück zum Anfang der Phrase" @click=${() => this.seek(this.phrase().start)}>${TO_START}</button>
         <button class="round" aria-label="Zum vorigen Einsatz" ?disabled=${!skip.prev} @click=${() => skip.prev && this.skipTo(skip.prev.start, skip.prev)}>${SKIP_PREV}</button>
-        ${
-          this.playing
-            ? html`<button class="round main" aria-label="Pause" @click=${this.pause}>${PAUSE}</button>`
-            : html`<button class="round main" aria-label="Abspielen" @click=${this.play}>${PLAY}</button>`
-        }
+        <button class="round main" aria-label=${this.playing ? 'Pause' : 'Abspielen'} @click=${() => (this.playing ? this.pause() : this.play())}>${this.playing ? PAUSE : PLAY}</button>
         <button class="round" aria-label="Zum nächsten Einsatz" ?disabled=${!skip.next} @click=${() => skip.next && this.skipTo(skip.next.start, skip.next)}>${SKIP_NEXT}</button>
-        <button class="round" aria-label="Tempo ${this.tempo} Prozent" @click=${() => this.setTempo(NEXT_TEMPO[this.tempo])}>${this.tempo}%</button>
+        <button class="round" popovertarget="tempo" aria-label="Tempo ${this.tempo} Prozent" @click=${() => POPOVER || this.setTempo(TEMPOS[(TEMPOS.indexOf(this.tempo) + 1) % TEMPOS.length])}>${this.tempo}%</button>
+        <div id="tempo" class="tempo-pick" popover role="group" aria-label="Tempo" @beforetoggle=${this.placeTempo}>
+          ${TEMPOS.map(
+            (v) =>
+              html`<button popovertarget="tempo" popovertargetaction="hide" aria-pressed=${v === this.tempo} @click=${() => this.setTempo(v)}>${v}%</button>`,
+          )}
+        </div>
         ${this.singsHere ? html`<span class="mic ${this.mic ? 'on' : ''}" role="img" aria-label=${this.mic ? 'Mikrofon aktiv' : 'Mikrofon aus'}>${this.mic ? MIC : MIC_OFF}</span>` : ''}
       </div>
-    </div>`
+    </div>
+    ${
+      this.sectionsOpen
+        ? html`<gu-section-sheet .song=${loaded.song} .roles=${s.roles} .active=${this.kind === 'section' ? this.section : null}
+            .here=${sectionAt(loaded.song, this.heard())} @close=${() => (this.sectionsOpen = false)}
+            @pick=${(e: CustomEvent<Section>) => {
+              this.sectionsOpen = false
+              this.pickSection(e.detail)
+            }}></gu-section-sheet>`
+        : ''
+    }`
   }
 }
 

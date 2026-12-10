@@ -1,5 +1,24 @@
 import type { Range } from '../core/audio-engine'
-import { type Phrase, type RoleId, roleSpans, type Section, type Song, type Span } from '../core/content'
+import { joinSyllables, type Phrase, type RoleId, roleSpans, type Section, type Song, type Span, splitHyphen } from '../core/content'
+
+/** Song seconds as `m:ss`. */
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+/** Bar number (from 1) of song time `t`: the last bar line at or before it. */
+export const barAt = (bars: number[], t: number) => Math.max(1, bars.filter((b) => b <= t + 0.001).length)
+
+/** First words sung in section `s`: of my roles when they sing there, else of the role singing first (roles never mix). */
+export function sectionWords(song: Pick<Song, 'notes'>, roles: RoleId[], s: Span, words = 6): string {
+  const inside = song.notes.filter((n) => n.start >= s.start && n.start < s.end && n.syllable)
+  const role = inside.find((n) => roles.includes(n.role))?.role ?? inside[0]?.role
+  const before = song.notes.findLast((n) => n.role === role && n.start < s.start && !!n.syllable)
+  const cut = before ? splitHyphen(before.syllable).hyphen : false // the section starts inside a word: leave its rest out
+  const all = joinSyllables(inside.filter((n) => n.role === role).map((n) => n.syllable))
+    .split(' ')
+    .filter(Boolean)
+    .slice(cut ? 1 : 0)
+  return all.length > words ? `${all.slice(0, words).join(' ')} …` : all.join(' ')
+}
 
 /** Repeat selector state of the practice screen. */
 export type RepeatKind = 'off' | 'phrase' | 'section' | 'einsatz' | 'ab'

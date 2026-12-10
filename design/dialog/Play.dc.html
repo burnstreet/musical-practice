@@ -53,10 +53,10 @@ button{font-family:inherit;cursor:pointer}
 <div style="font-family:'Fraunces',serif;font-size:23px;font-weight:500;line-height:1.35">Macht nichts. Komm, wir kaufen noch schnell ein Geschenk für Tante Ilse. Sie wünscht sich doch jedes Jahr etwas, das klingelt.</div>
 </div>
 
-<a href="Turn.dc.html" style="border:2px dashed #C8E05A;border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:10px;flex:none">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C8E05A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
-<span style="flex:1;font-size:13px;font-weight:700;color:#C8E05A">Gleich du · Lena, 2 Zeilen</span>
-<span style="font-size:12px;color:#CFE0F5">Mikro noch aus</span>
+<a href="Turn.dc.html" style="border:2px dashed #CFE566;border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:10px;flex:none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CFE566" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+<span style="flex:1;font-size:13px;font-weight:700;color:#CFE566">Gleich du · Lena, 2 Zeilen</span>
+<span style="font-size:12px;color:#CFE0F5">Mikrofon noch aus</span>
 </a>
 
 </div>
@@ -68,7 +68,7 @@ button{font-family:inherit;cursor:pointer}
 <button aria-label="Rest von Vater überspringen" style="height:52px;padding:0 14px;border-radius:26px;background:#17498C;border:0;color:#FFFFFF;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v14l10-7z"/><path d="M19 5v14" stroke-linecap="round"/></svg>Überspringen
 </button>
-<button aria-label="Pause" style="width:64px;height:64px;border-radius:32px;background:#C8E05A;border:0;display:flex;align-items:center;justify-content:center">
+<button aria-label="Pause" style="width:64px;height:64px;border-radius:32px;background:#CFE566;border:0;display:flex;align-items:center;justify-content:center">
 <svg width="26" height="26" viewBox="0 0 24 24" fill="#0F2F57" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
 </button>
 <button aria-label="Sprechtempo der anderen 1,0-fach" style="width:52px;height:52px;border-radius:26px;background:#17498C;border:0;color:#FFFFFF;font-size:13px;font-weight:700">1,0×</button>
@@ -92,7 +92,7 @@ const n = items.length;
 const past = items.map(([role, text], i) => ({
   role: role === 'Lena' ? 'Lena · du' : role, text,
   isLine: !!role, isDir: !role,
-  who: role === 'Lena' ? '#C8E05A' : '#A9D3F7',
+  who: role === 'Lena' ? '#CFE566' : '#BDDEFA',
   fade: String(0.35 + 0.5 * (i + 1) / n),
 }));
 return { past };

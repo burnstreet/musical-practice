@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ownSpans, trimSection } from '../src/app/repeat'
+import { ownSpans, sectionWords, trimSection } from '../src/app/repeat'
 import type { Note } from '../src/core/content'
 
 const note = (start: number, end: number): Note => ({ midi: 74, start, end, role: 'clara', phrase: 0, syllable: 'la', bar: 0, beat: 0, dur: 1 })
@@ -31,4 +31,16 @@ it('a section keeps at most 2.5 s of pause at each end', () => {
 
 it('an empty role set has no spans', () => {
   expect(ownSpans({ bars, notes: [note(10, 14)] }, [])).toEqual([])
+})
+
+it('section words: my part where I sing, else the first voice; syllables joined, cut after a few words', () => {
+  const sung = (start: number, role: string, syllable: string): Note => ({ ...note(start, start + 0.5), role, syllable })
+  const song = { notes: [sung(10, 'tom', 'Hal-'), sung(10.5, 'clara', 'Seht'), sung(11, 'tom', 'lo'), sung(11.5, 'clara', 'her'), sung(30, 'tom', 'spät')] }
+  expect(sectionWords(song, ['clara'], { start: 10, end: 20 })).toBe('Seht her')
+  expect(sectionWords(song, ['lena'], { start: 10, end: 20 })).toBe('Hallo')
+  expect(sectionWords(song, ['lena'], { start: 40, end: 50 })).toBe('')
+  const long = { notes: 'a b c d e f g'.split(' ').map((w, i) => sung(i, 'tom', w)) }
+  expect(sectionWords(long, [], { start: 0, end: 10 }, 3)).toBe('a b c …')
+  const split = { notes: [sung(0, 'tom', 'ap-'), sung(1, 'tom', 'pear.'), sung(2, 'tom', 'For'), sung(3, 'tom', 'to-'), sung(4, 'tom', 'day')] }
+  expect(sectionWords(split, [], { start: 1, end: 10 })).toBe('For today') // starts inside "appear."
 })

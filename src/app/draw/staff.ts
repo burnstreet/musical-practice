@@ -1,4 +1,5 @@
 import { arcTarget, type Note, type RoleId, type Song, splitHyphen, visibleNotes } from '../../core/content'
+import { barAt } from '../repeat'
 import { COLORS, type DrawState, dimOutside, FONT, fit } from './canvas'
 
 /** Colour of a note, syllable or rest: its role's colour when `colours` has one, else mine or other. */
@@ -363,7 +364,7 @@ export function splitPages(barCount: number, max: number, fits: (first: number, 
 
 /** The page holding the bar of song time `t`; 1 ms early counts, as a seek to a bar start can land a hair before it. */
 export function pageAt(pages: [number, number][], bars: number[], t: number): [number, number] {
-  const bar = Math.max(0, bars.filter((b) => b <= t + 0.001).length - 1)
+  const bar = barAt(bars, t) - 1
   return pages.find(([first, count]) => bar < first + count) ?? pages[pages.length - 1]
 }
 

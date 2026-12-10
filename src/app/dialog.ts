@@ -174,6 +174,7 @@ export async function openDialog(ctx: AppContext, at: CueAt, onChange: () => voi
     return {
       roles,
       ...CUE_DEFAULTS,
+      hardTimeoutMs: dialog.timeoutMs || Number.POSITIVE_INFINITY,
       showDirections: dialog.showDirections,
       songMs: dialog.shortSongs ? SNIPPET_MS : undefined,
       repeat: r ? { ...r, sceneId } : null,

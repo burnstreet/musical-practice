@@ -12,6 +12,8 @@ export interface DialogSettings {
   hint: 'show' | 'start' | 'hide'
   /** Silence after speech before the cue moves on, 500..3000. */
   silenceMs: number
+  /** My turn: move on after this long without hearing me, ms; 0 = never (WCAG 2.2.1, timing adjustable). */
+  timeoutMs: 20000 | 60000 | 0
   /** Playback rate of the other roles, 0.8..1.3. */
   rate: number
   showDirections: boolean
@@ -49,7 +51,7 @@ export interface Settings {
 export const roleSetKey = (roles: RoleId[]): string => [...roles].sort().join(',')
 
 const KEY = `${production.storageId}.settings`
-const DIALOG: DialogSettings = { hint: 'start', silenceMs: 1200, rate: 1, showDirections: true, shortSongs: false }
+const DIALOG: DialogSettings = { hint: 'start', silenceMs: 1200, timeoutMs: 20000, rate: 1, showDirections: true, shortSongs: false }
 const DEFAULTS: Settings = {
   tolerance: 50,
   delayMs: null,

@@ -3,9 +3,10 @@ import { type Calibration, type CalibrationRun, delayFor, runCalibration } from 
 import { noteName, type Tolerance } from '../core/scorer'
 import { getContext } from './context'
 import type { DialogSettings } from './settings'
-import { sheetStyles } from './sheet'
+import { Modal, sheetStyles } from './sheet'
 
 export const HEADPHONE_TEXT = 'Bitte mit Kopfhörern üben, sonst hört das Mikrofon die Aufnahme mit.'
+export const MIC_DENIED = 'Kein Zugriff auf das Mikrofon. Erlaube es in den Einstellungen des Browsers und versuch es nochmal.'
 export const CALIBRATION_TIP =
   'Tipp: Miss für jeden Kopfhörer einmal die Verzögerung (Einstellungen, „Verzögerung messen“). Dann passen Noten und Bewertung zu dem, was du hörst.'
 const TOLERANCES: [Tolerance, string][] = [
@@ -46,6 +47,7 @@ export class GuSettingsSheet extends LitElement {
   declare cal: 'idle' | 'running' | Calibration | 'unclear' | 'no-mic'
   /** Runner; tests swap it. */
   calibrate = runCalibration
+  readonly modal = new Modal(this, () => this.close())
   private run: { run: CalibrationRun; restore: () => void } | null = null
   private timer = 0
   private unsubscribe = () => {}
@@ -142,6 +144,12 @@ export class GuSettingsSheet extends LitElement {
     this.level = 0
   }
 
+  updated(changed: Map<string, unknown>) {
+    // the confirm box replaces its button: keep focus there, on the safe choice when it opens
+    if (changed.has('confirming') && changed.get('confirming') !== undefined)
+      this.renderRoot.querySelector<HTMLElement>(this.confirming ? '.confirm button:last-child' : 'button.danger')?.focus()
+  }
+
   private close() {
     this.stopMic()
     this.cancelCal()
@@ -171,8 +179,8 @@ export class GuSettingsSheet extends LitElement {
       this.requestUpdate()
     }
     const delayMs = s.delayMs ?? delayFor(ms(engine.latency() + pitch.inputLatency()))
-    return html`<div class="backdrop" @click=${(e: Event) => e.target === e.currentTarget && this.close()}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t">
+    return html`<dialog class="backdrop" aria-labelledby="t">
+      <div class="sheet">
         <div class="head"><h2 id="t">Einstellungen</h2><button aria-label="Schließen" @click=${this.close}>✕</button></div>
 
         <h3>Toleranz</h3>
@@ -193,16 +201,15 @@ export class GuSettingsSheet extends LitElement {
         <p>Vom Browser gemeldet: Wiedergabe ${ms(engine.latency())} ms · Mikrofon ${ms(pitch.inputLatency())} ms</p>
         <button ?disabled=${this.cal === 'running'} @click=${this.measure}>Verzögerung messen</button>
         <p>Sag „ta“ genau mit jedem Klick – oder halte den Kopfhörer ans Mikrofon.</p>
+        <p role="status">${this.cal === 'running' ? 'Messung läuft …' : typeof this.cal === 'object' ? `Gemessen: ${this.cal.ms} ms (±${this.cal.spreadMs} ms)` : ''}</p>
         ${
           this.cal === 'running'
-            ? html`<p role="status">Messung läuft …</p>${this.meter()}<button @click=${this.cancelCal}>Abbrechen</button>`
+            ? html`${this.meter()}<button @click=${this.cancelCal}>Abbrechen</button>`
             : this.cal === 'unclear'
               ? html`<p role="alert">Nicht eindeutig – bitte nochmal.</p>`
               : this.cal === 'no-mic'
-                ? html`<p role="alert">Kein Zugriff auf das Mikrofon.</p>`
-                : this.cal !== 'idle'
-                  ? html`<p role="status">Gemessen: ${this.cal.ms} ms (±${this.cal.spreadMs} ms)</p>`
-                  : ''
+                ? html`<p role="alert">${MIC_DENIED}</p>`
+                : ''
         }
         <h3><label for="mic">Mikrofon</label></h3>
         <select id="mic" @change=${(e: Event) => this.chooseMic((e.target as HTMLSelectElement).value)}>
@@ -217,7 +224,7 @@ export class GuSettingsSheet extends LitElement {
               <p aria-live="polite">${this.note || '–'}</p>
               <button @click=${this.stopMic}>Test beenden</button>`
             : html`<button @click=${this.startMic}>Mikrofon testen</button>
-              ${this.mic === 'failed' ? html`<p role="alert">Kein Zugriff auf das Mikrofon.</p>` : ''}`
+              ${this.mic === 'failed' ? html`<p role="alert">${MIC_DENIED}</p>` : ''}`
         }
 
         <h3>Kopfhörer</h3>
@@ -234,7 +241,7 @@ export class GuSettingsSheet extends LitElement {
             : html`<button class="danger" @click=${() => (this.confirming = true)}>Sperren und Daten löschen</button>`
         }
       </div>
-    </div>`
+    </dialog>`
   }
 }
 
@@ -244,6 +251,11 @@ const HINTS: [DialogSettings['hint'], string][] = [
   ['show', 'Zeigen'],
   ['start', 'Anfang'],
   ['hide', 'Verstecken'],
+]
+const TIMEOUTS: [DialogSettings['timeoutMs'], string][] = [
+  [20000, '20 s'],
+  [60000, '60 s'],
+  [0, 'Nie'],
 ]
 const RATES = [0.8, 0.9, 1, 1.1, 1.2, 1.3]
 /** `n` with one decimal and a German comma: 1.2 → "1,2". */
@@ -259,12 +271,12 @@ export class GuTextSettings extends LitElement {
     .grip { width: 40px; height: 5px; border-radius: 3px; background: var(--line); align-self: center; }
     .head { display: flex; align-items: center; justify-content: space-between; }
     h2 { margin: 0; }
-    .done { height: 40px; min-height: 40px; border-radius: 20px; border: 0; background: var(--accent); color: var(--ink); font-size: 14px; font-weight: 700; }
+    .done { height: 44px; min-height: 44px; border-radius: 22px; border: 0; background: var(--accent); color: var(--ink); font-size: 14px; font-weight: 700; }
     section { display: flex; flex-direction: column; gap: 8px; }
     .t { font-size: 14px; font-weight: 700; }
     small { font-size: 12px; color: var(--muted); }
     .seg { display: flex; background: var(--surface); border-radius: 14px; padding: 3px; gap: 3px; }
-    .seg button { flex: 1; height: 40px; min-height: 40px; border-radius: 11px; border: 0; font-size: 14px; font-weight: 400; }
+    .seg button { flex: 1; height: 44px; min-height: 44px; border-radius: 11px; border: 0; font-size: 14px; font-weight: 400; }
     .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .val { font-size: 14px; font-weight: 700; color: var(--accent); }
     input[type='range'] { width: 100%; min-height: 32px; margin: 0; accent-color: var(--accent); }
@@ -283,6 +295,7 @@ export class GuTextSettings extends LitElement {
   declare mic: 'off' | 'on' | 'failed'
   declare level: number
   private timer = 0
+  readonly modal = new Modal(this, () => this.close())
 
   constructor() {
     super()
@@ -326,8 +339,8 @@ export class GuTextSettings extends LitElement {
 
   render() {
     const d = getContext().settings.get().dialog
-    return html`<div class="backdrop" @click=${(e: Event) => e.target === e.currentTarget && this.close()}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tt">
+    return html`<dialog class="backdrop" aria-labelledby="tt">
+      <div class="sheet">
         <div class="grip"></div>
         <div class="head"><h2 id="tt">Einstellungen Text</h2><button class="done" @click=${this.close}>Fertig</button></div>
 
@@ -347,6 +360,14 @@ export class GuTextSettings extends LitElement {
         </section>
 
         <section>
+          <div class="t" id="to">Warten auf deine Zeile</div>
+          <div class="seg" role="group" aria-labelledby="to">
+            ${TIMEOUTS.map(([ms, label]) => html`<button aria-pressed=${d.timeoutMs === ms} @click=${() => this.set({ timeoutMs: ms })}>${label}</button>`)}
+          </div>
+          <small>Hört das Mikrofon so lange nichts, geht es ohne dich weiter.</small>
+        </section>
+
+        <section>
           <div class="t">Sprechtempo der anderen</div>
           <div class="rates" role="group" aria-label="Sprechtempo">
             ${RATES.map((r) => html`<button aria-pressed=${Math.abs(d.rate - r) < 0.01} @click=${() => this.set({ rate: r })}>${oneDecimalDe(r)}×</button>`)}
@@ -360,20 +381,24 @@ export class GuTextSettings extends LitElement {
 
         <div class="phones">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/></svg>
-          <div>Mit Kopfhörern üben. Sonst hört das Mikro die anderen Stimmen und geht zu früh weiter.</div>
+          <div>Mit Kopfhörern üben. Sonst hört das Mikrofon die anderen Stimmen und geht zu früh weiter.</div>
         </div>
 
         <section>
           ${
             this.mic === 'on'
-              ? html`<div class="line"><span class="t">Mikro testen</span><small>sprich etwas</small></div>
+              ? html`<div class="line"><span class="t">Mikrofon testen</span><small>sprich etwas</small></div>
                 <div class="meter" role="meter" aria-label="Mikrofonpegel" aria-valuemin="0" aria-valuemax="1" aria-valuenow=${this.level}><div style="width:${Math.min(100, this.level * 300)}%"></div></div>`
-              : html`<button @click=${this.startMic}>Mikro testen</button>
-                ${this.mic === 'failed' ? html`<p role="alert">Kein Zugriff auf das Mikrofon.</p>` : ''}`
+              : html`<button @click=${this.startMic}>Mikrofon testen</button>
+                ${this.mic === 'failed' ? html`<p role="alert">${MIC_DENIED}</p>` : ''}`
           }
         </section>
+        <button @click=${() => {
+          this.close()
+          getContext().openSettings()
+        }}>Alle Einstellungen: Mikrofon, Verzögerung, Sperren</button>
       </div>
-    </div>`
+    </dialog>`
   }
 }
 
