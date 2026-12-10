@@ -221,7 +221,7 @@ export function layoutBar(onsets: number[], barQ: number, width: number, mins: n
   return xs
 }
 
-/** One distinct onset of a page: its bar, beat, syllable width at the normal font (0 = none), accidental in front, room for a hyphen after the syllable. */
+/** One distinct onset of a page: its bar, beat, syllable width at the normal font (0 = none), accidental in front, width of a hyphen after the syllable (0 = none). */
 export interface PageOnset {
   bar: number
   beat: number
@@ -296,7 +296,7 @@ export function layoutPage(bars: number[], onsets: PageOnset[], o: PageOptions):
       bars,
       onsets,
       onsets.map((p) => p.label * scale),
-      onsets.map((p) => (p.hyphen ?? 0) * scale),
+      onsets.map((p) => (p.hyphen ? p.hyphen + o.sep : 0) * scale),
       o,
     )
     const need = mins.map((m) => (m.length ? sum(m) : o.empty))
@@ -329,7 +329,7 @@ export function layoutStrip(bars: number[], onsets: PageOnset[], o: PageOptions)
     bars,
     onsets,
     onsets.map((p) => p.label),
-    onsets.map((p) => p.hyphen ?? 0),
+    onsets.map((p) => Math.max(0, (p.hyphen ?? 0) - o.sep)), // a hyphen fits between its syllables, no space around it
     o,
   )
   const [barX, barW, xs]: number[][] = [[], [], []]
@@ -442,7 +442,7 @@ export function measurePage(ctx: CanvasRenderingContext2D, song: Song, content: 
       beat,
       label: text ? ctx.measureText(text).width : 0,
       acc: here.some((n) => notePos(n, song, fifths).acc !== ''),
-      hyphen: hyphen ? ctx.measureText('-').width + 4 * s : 0,
+      hyphen: hyphen ? ctx.measureText('-').width : 0,
     }
   })
   const o = {
@@ -851,7 +851,8 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
   ctx.globalAlpha = 1
 
   // Syllables: one per onset, all of them, on one row; a word that goes on gets a hyphen centred in the gap to its
-  // next syllable on the page, or just after it when that one is on a later page
+  // next syllable on the page when it fits there (syllables close together read as one word), or just after it when
+  // that one is on a later page
   const font = (n: Note) => `${n === current && mine(n) ? 700 : 400} ${12 * s * L.scale}px ${FONT}`
   const words = lyric.map((n) => splitHyphen(n?.syllable ?? ''))
   const half = lyric.map((n, k) => {
@@ -870,7 +871,11 @@ export function draw(ctx: CanvasRenderingContext2D | null, state: DrawState): [n
     ctx.font = `400 ${12 * s * L.scale}px ${FONT}`
     const from = cx + half[k]
     const dash = ctx.measureText('-').width
-    ctx.fillText('-', next < 0 ? from + 2 * s + dash / 2 : (from + startX + L.xs[next] - half[next]) / 2, 100 * s)
+    if (next < 0) ctx.fillText('-', from + 2 * s + dash / 2, 100 * s)
+    else {
+      const to = startX + L.xs[next] - half[next]
+      if (to - from >= dash - 0.5) ctx.fillText('-', (from + to) / 2, 100 * s) // a room of exactly the dash may round below it
+    }
   })
 
   // Repeat: the page outside the range dimmed, a line at the range start when it is on this page

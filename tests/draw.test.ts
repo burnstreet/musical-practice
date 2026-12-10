@@ -271,10 +271,10 @@ describe('lyric-aware page layout', () => {
   })
 
   it('leaves room for the hyphen after a syllable whose word goes on', () => {
-    // sixteenths take their minimum: 30 + 4 without a hyphen, 10 more with one
-    const onsets = [{ ...on(0, 0, 30), hyphen: 10 }, on(0, 0.25, 30), on(0, 0.5, 30)]
+    // sixteenths take their minimum: 30 + 4 without a hyphen, a 6 px hyphen and 4 more space with one
+    const onsets = [{ ...on(0, 0, 30), hyphen: 6 }, on(0, 0.25, 30), on(0, 0.5, 30)]
     const r = layoutPage([0], onsets, { ...opts, width: 150 })
-    expect(r.xs[1] - r.xs[0]).toBeCloseTo(30 + opts.sep + 10)
+    expect(r.xs[1] - r.xs[0]).toBeCloseTo(30 + opts.sep + 6 + opts.sep)
     expect(r.xs[2] - r.xs[1]).toBeCloseTo(30 + opts.sep)
   })
 })
@@ -506,7 +506,7 @@ const recorder = () => {
         ? o[k]
         : (...a: unknown[]) => {
             calls.push([String(k), a])
-            return k === 'measureText' ? { width: 10 } : undefined
+            return k === 'measureText' ? { width: Math.max(10, 7 * String(a[0]).length) } : undefined // ~7 px a character, like 12 px text
           },
     set: (o, k, v) => {
       o[k] = v
@@ -715,11 +715,11 @@ describe('staff beams', () => {
 describe('staff hyphens', () => {
   const n = (beat: number, syllable: string, bar = 0) =>
     ({ start: bar * 4 + beat, end: bar * 4 + beat + 1, midi: 67, syllable, role: 'chor', phrase: 0, bar, beat, dur: 1 }) as Note
-  /** Texts and their x on the page at `t`, one bar per page. */
-  const texts = (notes: Note[], t = 0) => {
+  /** Texts and their x at `t`, one bar per page unless `view` says otherwise. */
+  const texts = (notes: Note[], t = 0, view: object = { bars: 1 }) => {
     const song = { id: 'x', key: 'C', timeSig: [4, 4], bars: [0, 4, 8], notes, phrases: [], sections: [] } as unknown as Song
     const { ctx, calls } = recorder()
-    drawStaff(ctx, { song, roles: ['chor'], names: {}, t, frames: [], tolerance: 50, bars: 1 })
+    drawStaff(ctx, { song, roles: ['chor'], names: {}, t, frames: [], tolerance: 50, ...view })
     return calls.filter(([k]) => k === 'fillText').map(([, a]) => [a[0], a[1]] as [string, number])
   }
   it('draws a syllable without its hyphen and the hyphen between it and the next syllable', () => {
@@ -732,6 +732,19 @@ describe('staff hyphens', () => {
   it('draws the hyphen after the syllable when the word goes on on the next page', () => {
     const got = texts([n(3, 'Hir-'), n(0, 'ten', 1)])
     expect(got.map(([t]) => t)).toEqual(expect.arrayContaining(['Hir', '-']))
+  })
+  it('scrolling: a tight hyphen gets just its own width between the syllables, no space around it', () => {
+    const short = (beat: number, syllable: string) => ({ ...n(beat, syllable), end: beat + 0.25, dur: 0.25 })
+    const got = texts([short(0, 'Weihnachts-'), short(0.25, 'baumschmuck')], 0, { scroll: true })
+    const x = (s: string) => got.find(([t]) => t === s)![1]
+    // the recorder measures 7 px a character, at least 10: half of each syllable plus the dash
+    expect(x('baumschmuck') - x('Weihnachts')).toBeCloseTo(70 / 2 + 77 / 2 + 10)
+    expect(x('-')).toBeGreaterThan(x('Weihnachts'))
+    expect(x('-')).toBeLessThan(x('baumschmuck'))
+  })
+  it('leaves the hyphen out where it does not fit, on a squeezed page', () => {
+    const many = Array.from({ length: 16 }, (_, i) => ({ ...n(i / 4, 'Weihnachts-'), end: i / 4 + 0.25, dur: 0.25 }))
+    expect(texts(many).filter(([t]) => t === '-')).toHaveLength(1) // only after the last, whose word goes on off the page
   })
 })
 
